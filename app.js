@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -2599,9 +2599,8 @@
     var c = cardById(cardId);
     if (!c) return;
     var b = activeBoard();
-    var changedCol = c.columnId !== colId;
     mutate(function () {
-      c.columnId = colId;
+      applyCardStageSelection(c, b, colId, "Moved to");
       // Reorder: assign sequential order among cards in this column.
       var siblings = boardCards(b.id).filter(function (x) { return x.columnId === colId && x.id !== cardId; })
         .sort(function (a, d) { return a.order - d.order; });
@@ -2609,14 +2608,6 @@
       if (insertAt < 0) insertAt = siblings.length;
       siblings.splice(insertAt, 0, c);
       siblings.forEach(function (s, i) { s.order = i; });
-      // Stage drives percent-complete so every move flows into progress, EV,
-      // resource allocation, and all reports (PMI: earned value tracks the board).
-      if (changedCol) {
-        c.progress = stageProgress(b, colId);
-        var nm = (b.columns.filter(function (x) { return x.id === colId; })[0] || {}).name;
-        var last = b.columns[b.columns.length - 1];
-        logActivity(c, "Moved to " + nm + (colId === last.id ? " (completed)" : " (" + c.progress + "%)"));
-      }
     });
   }
   // Percent-complete implied by a card's stage position: first column 0%, last 100%.
@@ -2626,6 +2617,21 @@
     if (idx < 0) return 0;
     if (n <= 1) return idx === 0 ? 100 : 0;
     return Math.round((idx / (n - 1)) * 100);
+  }
+  function applyCardStageSelection(c, b, colId, activityPrefix) {
+    var changedCol = c.columnId !== colId;
+    c.columnId = colId;
+    // Stage drives percent-complete so stage changes flow into progress, EV,
+    // resource allocation, and all reports (PMI: earned value tracks the board).
+    if (changedCol) {
+      c.progress = stageProgress(b, colId);
+      if (activityPrefix) {
+        var nm = (b.columns.filter(function (x) { return x.id === colId; })[0] || {}).name;
+        var last = b.columns[b.columns.length - 1];
+        logActivity(c, activityPrefix + " " + nm + (colId === last.id ? " (completed)" : " (" + c.progress + "%)"));
+      }
+    }
+    return changedCol;
   }
   function logActivity(c, text) {
     c.activity = c.activity || [];
@@ -2775,10 +2781,11 @@
         return { id: rowEl.dataset.ck, text: rowEl.querySelector("input[type=text]").value, done: rowEl.querySelector("input[type=checkbox]").checked };
       }).filter(function (x) { return x.text.trim(); });
       var wasNew = !!c._new;
+      var nextColumnId = $("#fCol").value;
+      var nextProgress = clamp(parseInt($("#fProgress").value, 10) || 0, 0, 100);
       mutate(function () {
         c.title = title;
         c.desc = $("#fDesc").value;
-        c.columnId = $("#fCol").value;
         c.assigneeId = $("#fAssignee").value || null;
         c.priority = $("#fPrio").value;
         c.type = $("#fType").value;
@@ -2786,7 +2793,7 @@
         c.due = $("#fDue").value || null;
         c.estimateHours = parseFloat($("#fEst").value) || 0;
         c.loggedHours = parseFloat($("#fLogged").value) || 0;
-        c.progress = clamp(parseInt($("#fProgress").value, 10) || 0, 0, 100);
+        if (!applyCardStageSelection(c, b, nextColumnId, wasNew ? null : "Moved to")) c.progress = nextProgress;
         c.milestone = $("#fMilestone").checked;
         c.labels = labels;
         c.checklist = checklist;
@@ -3373,6 +3380,7 @@
       cardById: cardById,
       progressFromHours: progressFromHours, loggedFromProgress: loggedFromProgress,
       moveCardRaw: function (cardId, colId) { var c = cardById(cardId); var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0]; var prevActive = state.activeBoardId; state.activeBoardId = c.boardId; moveCard(cardId, colId, null); state.activeBoardId = prevActive; },
+      saveCardStageRaw: function (cardId, colId) { var c = cardById(cardId); var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0]; applyCardStageSelection(c, b, colId, "Moved to"); save(); return c; },
       addCardRaw: function (card) { state.cards.push(card); save(); },
       setEstimate: function (cardId, est) { var c = cardById(cardId); c.estimateHours = est; save(); },
       historyTail: function () { return state.history[state.history.length - 1]; },
