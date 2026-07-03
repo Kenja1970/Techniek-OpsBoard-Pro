@@ -185,6 +185,29 @@
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
 
+    /* ---- 8b.1. Card editor stage saves use stage progress ---- */
+    group("8b.1 · Card editor stage saves propagate to metrics");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && c.assigneeId && (c.estimateHours || 0) > (c.loggedHours || 0); })[0];
+      var bid = card.boardId, pid = card.projectId, rid = card.assigneeId;
+      var cols = Q.columnIds(bid), n = cols.length, midIdx = Math.floor((n - 1) / 2);
+      Q.moveCardRaw(card.id, cols[0]);
+      var ev0 = Q.projectEVM(pid).ev;
+      var alloc0 = Q.resourceUtil(rid).allocated;
+      var done0 = Q.portfolioTotals().done;
+      var remaining = (card.estimateHours || 0) - (card.loggedHours || 0);
+      Q.saveCardStageRaw(card.id, cols[midIdx]);
+      var cm = Q.cardById(card.id);
+      check("editor middle stage → stageProgress", cm.progress === Q.stageProgress(bid, cols[midIdx]), "got " + cm.progress);
+      check("editor save moves EV", Q.projectEVM(pid).ev > ev0, "EV " + Math.round(Q.projectEVM(pid).ev) + " was " + Math.round(ev0));
+      Q.saveCardStageRaw(card.id, cols[n - 1]);
+      var cl = Q.cardById(card.id);
+      check("editor last stage → 100%", cl.progress === 100, "got " + cl.progress);
+      check("editor completion drops allocation", approx(Q.resourceUtil(rid).allocated, alloc0 - remaining, 0.5), "Δ " + (Q.resourceUtil(rid).allocated - alloc0).toFixed(1));
+      check("editor completion updates history", Q.portfolioTotals().done === done0 + 1 && Q.historyTail().completed === Q.portfolioTotals().done);
+    })();
+
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
     Q.resetDemo();
