@@ -3,6 +3,17 @@
 All notable changes to Techniek OpsBoard Pro are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.5.1] — 2026-07-04
+
+### Fixed
+- Card editor stage changes now use the same stage-driven progress propagation as drag-and-drop moves. Saving a card into another stage immediately updates percent complete, project EVM, reports, dashboard history, and card activity instead of leaving stale progress behind.
+
+### Tooling
+- Added a zero-dependency `pnpm run release` command that validates the static app guardrails and refreshes the repository-root `/opsboard` public build artifact.
+
+### QA / QC
+- Suite expanded to **227 checks (227/227 passing)** with a regression group for card-editor stage-save propagation into progress and project EVM.
+
 ## [2.5.0] — 2026-06-23
 
 Implements the approved feature set from the latest-version handoff. **Branding is unchanged — the app remains Techniek OpsBoard Pro** (the rebrand in the handoff was intentionally not applied).

@@ -185,6 +185,23 @@
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
 
+    /* ---- 8b.1. Card editor stage save uses stage-driven progress ---- */
+    group("8b.1 · Card editor stage save propagates progress + EVM");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && (c.estimateHours || 0) > 0; })[0];
+      var bid = card.boardId, pid = card.projectId;
+      var cols = Q.columnIds(bid);
+      var targetIdx = Math.max(1, Math.floor((cols.length - 1) / 2));
+      Q.moveCardRaw(card.id, cols[0]);
+      var ev0 = Q.projectEVM(pid).ev;
+      var saved = Q.saveCardStageRaw(card.id, cols[targetIdx]);
+      var expectedProgress = Q.stageProgress(bid, cols[targetIdx]);
+      check("saved stage applies stage progress", saved.progress === expectedProgress, "got " + saved.progress + " exp " + expectedProgress);
+      check("project EV updates from saved stage", Q.projectEVM(pid).ev > ev0, "EV " + Math.round(Q.projectEVM(pid).ev) + " from " + Math.round(ev0));
+      check("stage-save activity recorded", (saved.activity || []).some(function (a) { return /^Moved to /.test(a.text); }));
+    })();
+
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
     Q.resetDemo();
