@@ -183,6 +183,14 @@
       var cl = Q.state().cards.filter(function (c) { return c.id === card.id; })[0];
       check("last stage → 100%", cl.progress === 100, "got " + cl.progress);
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
+      var evEditorBefore = Q.projectEVM(pid).ev;
+      Q.saveCardStageRaw(card.id, cols[midIdx], 7);
+      var ce = Q.state().cards.filter(function (c) { return c.id === card.id; })[0];
+      check("editor stage save → stageProgress", ce.progress === Math.round(midIdx / (n - 1) * 100), "got " + ce.progress);
+      check("editor stage save moves EV", Q.projectEVM(pid).ev !== evEditorBefore, "EV " + Math.round(Q.projectEVM(pid).ev));
+      Q.saveCardStageRaw(card.id, cols[midIdx], 77);
+      check("unchanged-stage editor save keeps manual progress", Q.cardById(card.id).progress === 77, "got " + Q.cardById(card.id).progress);
+      check("new-card editor stage helper uses selected stage", Q.editorStageProgress(bid, cols[0], cols[n - 1], 12, true) === 100);
     })();
 
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
