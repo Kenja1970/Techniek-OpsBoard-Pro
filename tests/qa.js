@@ -405,6 +405,22 @@
       check("no orphan card columns", s.cards.every(function (c) { var b = s.boards.filter(function (x) { return x.id === c.boardId; })[0]; return b && b.columns.some(function (col) { return col.id === c.columnId; }); }));
     })();
 
+    /* ---- 11b. LocalStorage clear targets the signed-in profile workspace ---- */
+    group("11b · Profile workspace clear removes active localStorage key");
+    Q.resetDemo();
+    (function () {
+      var activeKey = Q.currentWorkspaceKey();
+      var legacyKey = Q.legacyWorkspaceKey();
+      check("profile workspace uses isolated key", activeKey && activeKey !== legacyKey, "active " + activeKey + " legacy " + legacyKey);
+      localStorage.setItem(activeKey, JSON.stringify({ sentinel: "profile workspace" }));
+      localStorage.setItem(legacyKey, JSON.stringify({ sentinel: "legacy workspace" }));
+      Q.clearCurrentWorkspaceRaw();
+      check("active profile workspace key removed", localStorage.getItem(activeKey) === null);
+      check("legacy workspace key removed", localStorage.getItem(legacyKey) === null);
+      check("current profile remains selected", Q.currentWorkspaceKey() === activeKey);
+      check("demo workspace remains usable in memory", Q.state().boards.length > 0 && Q.state().cards.length > 0);
+    })();
+
     render();
   }
 
