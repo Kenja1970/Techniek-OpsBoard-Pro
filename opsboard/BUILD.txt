@@ -1,0 +1,4 @@
+Techniek OpsBoard Pro
+Version: 2.5.1
+Generated: 2026-07-08T06:06:05.880Z
+Source: pnpm run release
