@@ -405,6 +405,26 @@
       check("no orphan card columns", s.cards.every(function (c) { var b = s.boards.filter(function (x) { return x.id === c.boardId; })[0]; return b && b.columns.some(function (col) { return col.id === c.columnId; }); }));
     })();
 
+    /* ---- 11b. Profile workspace clear removes persisted signed-in data ---- */
+    group("11b · LocalStorage clear resets the active profile workspace");
+    Q.resetDemo();
+    (function () {
+      var storageKey = Q.currentWorkspaceKey();
+      var accountsKey = "techniek-opsboard-accounts";
+      var legacyKey = "techniek-opsboard-pro";
+      var accountsBefore = localStorage.getItem(accountsKey);
+      var board = Q.state().boards[0];
+      var pid = Q.addProjectRaw({ name: "QA Clear Sentinel", client: "QA", boardId: board.id, budget: 1234, billable: false, startDate: "2026-07-01", endDate: "2026-07-31", status: "Active" });
+      try { localStorage.setItem(legacyKey, JSON.stringify({ stale: true, boards: [], cards: [] })); } catch (e) {}
+      check("sentinel persisted before clear", (localStorage.getItem(storageKey) || "").indexOf("QA Clear Sentinel") !== -1);
+      Q.clearWorkspaceRaw();
+      var persisted = localStorage.getItem(storageKey) || "";
+      check("sentinel removed from active profile store", persisted.indexOf("QA Clear Sentinel") === -1, "key " + storageKey);
+      check("state reset to demo projects", !Q.projectById(pid) && Q.state().projects.some(function (p) { return p.name === "Harbor Crane Retrofit"; }));
+      check("legacy workspace key removed for profile clear", storageKey === legacyKey || localStorage.getItem(legacyKey) === null);
+      check("local profiles preserved", localStorage.getItem(accountsKey) === accountsBefore);
+    })();
+
     render();
   }
 

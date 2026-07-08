@@ -1,7 +1,7 @@
 # QA / QC Report — Techniek OpsBoard Pro
 
-**Version:** 2.5.0  
-**Result:** ✅ **224 / 224 checks passed · 0 failures**  
+**Version:** 2.5.1  
+**Result:** ✅ **229 / 229 checks passed · 0 failures**  
 **Method:** Browser-based red-team suite (`tests/qa.html` + `tests/qa.js`) that drives the **real** production calculation and mutation code paths via the `window.TechniekOpsBoard._qa` API and **independently re-derives every metric from raw card data**, so an implementation bug cannot be masked by an identical bug in the test. Run it any time by opening `tests/qa.html`.
 
 ## How to run
@@ -16,14 +16,13 @@ The page renders a pass/fail report and exposes machine-readable results at `win
 
 | # | Group | Checks | Result |
 |---|-------|:------:|:------:|
-| 1 | Project financial rollups (cost / committed / margin / burn) | 20 | ✅ 20/20 |
-| 2 | Earned Value Management identities (BAC/PV/EV/AC/CV/SV/CPI/SPI/EAC) | 40 | ✅ 40/40 |
-| 3 | Resource utilization & allocation | 24 | ✅ 24/24 |
-| 4 | Portfolio totals aggregate projects | 4 | ✅ 4/4 |
+| 1 | Project financial rollups (cost / committed / margin / burn) | 24 | ✅ 24/24 |
+| 2 | Earned Value Management identities (BAC/PV/EV/AC/CV/SV/CPI/SPI/EAC) | 48 | ✅ 48/48 |
+| 3 | Resource utilization & allocation | 33 | ✅ 33/33 |
+| 4 | Portfolio totals aggregate projects (+ dashboard counts) | 5 | ✅ 5/5 |
 | 5 | PMI reactivity — card **creation** updates rollups + EVM | 3 | ✅ 3/3 |
 | 6 | PMI reactivity — card **move to Done** cascades everywhere | 6 | ✅ 6/6 |
 | 7 | PMI reactivity — editing **estimate** moves committed/BAC | 1 | ✅ 1/1 |
-| 4 | Portfolio totals aggregate projects (+ dashboard counts) | 5 | ✅ 5/5 |
 | 8 | Critical path (longest dependency chain) | 5 | ✅ 5/5 |
 | 8b | Stage drives % complete → reports stay in sync | 5 | ✅ 5/5 |
 | 8c | Program EVM aggregates all projects (program suite) | 10 | ✅ 10/10 |
@@ -39,7 +38,8 @@ The page renders a pass/fail report and exposes machine-readable results at `win
 | 9 | File intake — CSV / Markdown / JSON extraction | 9 | ✅ 9/9 |
 | 10 | Role-based financial visibility | 6 | ✅ 6/6 |
 | 11 | Workspace JSON round-trip integrity | 4 | ✅ 4/4 |
-| | **Total** | **224** | ✅ **224/224** |
+| 11b | LocalStorage clear resets the active profile workspace | 5 | ✅ 5/5 |
+| | **Total** | **229** | ✅ **229/229** |
 
 > Groups 1–3 scale with the demo workspace (now 6 projects, 11 resources): 24 / 48 / 33. Group 4 also verifies dashboard counts span all cards.
 
@@ -61,4 +61,4 @@ For each financial and EVM figure, the test re-computes the expected value from 
 
 ## Result
 
-v2.5.0 passes **224/224** with zero console errors. This round adds A/E financial controls (earned multiplier, contribution-margin % with target status), PMO resource administration, FV/EAC history, Gantt drag-rescheduling, and card effort synchronization — all independently re-derived (groups 8g–8l). The suite is committed so every future change (including the nightly routine) can be re-validated.
+v2.5.1 passes **229/229** with zero QA failures. This round adds profile-localStorage clear coverage: clearing workspace data removes the active signed-in profile's persisted workspace and any legacy workspace copy while preserving local profiles and resetting the app to demo data. The suite is committed so every future change (including the nightly routine) can be re-validated.
