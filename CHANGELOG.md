@@ -3,6 +3,14 @@
 All notable changes to Techniek OpsBoard Pro are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.5.1] — 2026-07-09
+
+### Fixed
+- Card editing now exposes and saves the existing start date field, with validation that start dates cannot be after due dates. Saved start dates immediately make cards eligible for the native Gantt schedule view.
+
+### QA / QC
+- Suite expanded to **227 checks (227/227 passing)** with schedule-date editor coverage for persistence, Gantt eligibility, and date-order validation.
+
 ## [2.5.0] — 2026-06-23
 
 Implements the approved feature set from the latest-version handoff. **Branding is unchanged — the app remains Techniek OpsBoard Pro** (the rebrand in the handoff was intentionally not applied).

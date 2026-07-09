@@ -369,6 +369,19 @@
       check("project PV recalculated", Q.projectEVM(p.id).pv !== pv0, "pv " + Math.round(Q.projectEVM(p.id).pv) + " was " + Math.round(pv0));
     })();
 
+    /* ---- 8m. Card editor schedule dates feed Gantt ---- */
+    group("8m · Card editor schedule dates feed Gantt");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && !c.startDate && c.due; })[0];
+      var ok = Q.saveCardScheduleRaw(card.id, "2026-06-10", "2026-06-20");
+      var c2 = Q.cardById(card.id);
+      check("editor save persists start date", ok && c2.startDate === "2026-06-10", "start " + c2.startDate);
+      check("scheduled card is eligible for Gantt", Q.scheduledCardIds(c2.boardId).indexOf(c2.id) !== -1);
+      var rejected = Q.saveCardScheduleRaw(card.id, "2026-07-01", "2026-06-20");
+      check("start after due is rejected", rejected === false && Q.cardById(card.id).startDate === "2026-06-10", "start " + Q.cardById(card.id).startDate);
+    })();
+
     /* ---- 9. File intake parser ---- */
     group("9 · File intake — CSV / Markdown / JSON field extraction");
     (function () {

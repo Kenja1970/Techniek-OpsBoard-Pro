@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -621,6 +621,7 @@
   function projectById(id) { return state.projects.filter(function (p) { return p.id === id; })[0] || null; }
   function cardById(id) { return state.cards.filter(function (c) { return c.id === id; })[0] || null; }
   function boardCards(boardId) { return state.cards.filter(function (c) { return c.boardId === boardId; }); }
+  function scheduledCards(boardId) { return boardCards(boardId).filter(function (c) { return c.due || c.startDate; }); }
 
   function role() { return state.settings.role; }
   function canFinance() { return FINANCIAL_ROLES.indexOf(role()) !== -1; }
@@ -1832,7 +1833,7 @@
   VIEWS.gantt = function (root) {
     var b = activeBoard();
     root.appendChild(pageHead("Gantt & Critical Path — " + b.name, "Scheduled work by date. The critical path (longest dependency chain) is highlighted."));
-    var cards = boardCards(b.id).filter(function (c) { return c.due || c.startDate; });
+    var cards = scheduledCards(b.id);
     if (!cards.length) { root.appendChild(el("div", { class: "panel panel-pad empty" }, "No dated work on this board yet. Add start/due dates to cards to see the timeline.")); return; }
 
     // Determine date span.
@@ -2687,6 +2688,16 @@
     });
   }
 
+  function validCardDateRange(startDate, due) {
+    return !startDate || !due || startDate <= due;
+  }
+  function saveCardSchedule(c, startDate, due) {
+    if (!validCardDateRange(startDate, due)) return false;
+    c.startDate = startDate || null;
+    c.due = due || null;
+    return true;
+  }
+
   function openCardEditor(cardId) {
     if (!canEdit() && cardId) return openCardReadonly(cardId);
     if (!canEdit()) { toast("Viewer role is read-only", "err"); return; }
@@ -2712,7 +2723,8 @@
       "<div class='form-row'><label class='field-label inline'>Priority</label><select class='select' id='fPrio'>" + PRIORITIES.map(function (p) { return "<option value='" + p + "'" + (p === c.priority ? " selected" : "") + ">" + cap(p) + "</option>"; }).join("") + "</select></div>" +
       "<div class='form-row'><label class='field-label inline'>Type</label><select class='select' id='fType'>" + CARD_TYPES.map(function (t) { return "<option" + (t === c.type ? " selected" : "") + ">" + esc(t) + "</option>"; }).join("") + "</select></div>" +
       "<div class='form-row'><label class='field-label inline'>Project</label><select class='select' id='fProject'><option value=''>None</option>" + projects.map(function (p) { return "<option value='" + p.id + "'" + (p.id === c.projectId ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select></div>" +
-      "<div class='form-row'><label class='field-label inline'>Due date</label><input class='input' type='date' id='fDue' value='" + (c.due || "") + "'></div>" +
+      "<div class='form-row'><label class='field-label inline'>Start date</label><input class='input' type='date' id='fStart' value='" + esc(c.startDate || "") + "'></div>" +
+      "<div class='form-row'><label class='field-label inline'>Due date</label><input class='input' type='date' id='fDue' value='" + esc(c.due || "") + "'></div>" +
       "<div class='form-row'><label class='field-label inline'>Estimate (h)</label><input class='input' type='number' min='0' id='fEst' value='" + (c.estimateHours || 0) + "'></div>" +
       "<div class='form-row'><label class='field-label inline'>Logged (h)</label><input class='input' type='number' min='0' id='fLogged' value='" + (c.loggedHours || 0) + "'></div>" +
       "<div class='form-row'><label class='field-label inline'>Progress %</label><input class='input' type='number' min='0' max='100' id='fProgress' value='" + (c.progress || 0) + "'></div>" +
@@ -2770,6 +2782,9 @@
     foot.push({ label: c._new ? "Create card" : "Save", cls: "btn primary", fn: function () {
       var title = $("#fTitle").value.trim();
       if (!title) { toast("Title is required", "err"); return; }
+      var startDate = $("#fStart").value || null;
+      var dueDate = $("#fDue").value || null;
+      if (!validCardDateRange(startDate, dueDate)) { toast("Start date must be on or before due date", "err"); return; }
       var labels = [].slice.call(body.querySelectorAll("[data-label]")).filter(function (b2) { return b2.getAttribute("data-on") === "1"; }).map(function (b2) { return b2.dataset.label; });
       var checklist = [].slice.call(ckList.querySelectorAll(".checklist-item")).map(function (rowEl) {
         return { id: rowEl.dataset.ck, text: rowEl.querySelector("input[type=text]").value, done: rowEl.querySelector("input[type=checkbox]").checked };
@@ -2783,7 +2798,7 @@
         c.priority = $("#fPrio").value;
         c.type = $("#fType").value;
         c.projectId = $("#fProject").value || null;
-        c.due = $("#fDue").value || null;
+        saveCardSchedule(c, startDate, dueDate);
         c.estimateHours = parseFloat($("#fEst").value) || 0;
         c.loggedHours = parseFloat($("#fLogged").value) || 0;
         c.progress = clamp(parseInt($("#fProgress").value, 10) || 0, 0, 100);
@@ -3371,6 +3386,8 @@
       canAdminResourcesFor: function (r) { return RESOURCE_ADMIN_ROLES.indexOf(r) !== -1; },
       rescheduleCardRaw: function (cardId, days) { rescheduleCard(cardById(cardId), days); },
       cardById: cardById,
+      scheduledCardIds: function (boardId) { return scheduledCards(boardId).map(function (c) { return c.id; }); },
+      saveCardScheduleRaw: function (cardId, startDate, due) { var c = cardById(cardId); if (!c) return false; var ok = saveCardSchedule(c, startDate, due); if (ok) save(); return ok; },
       progressFromHours: progressFromHours, loggedFromProgress: loggedFromProgress,
       moveCardRaw: function (cardId, colId) { var c = cardById(cardId); var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0]; var prevActive = state.activeBoardId; state.activeBoardId = c.boardId; moveCard(cardId, colId, null); state.activeBoardId = prevActive; },
       addCardRaw: function (card) { state.cards.push(card); save(); },
