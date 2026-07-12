@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -388,6 +388,22 @@
     try { localStorage.setItem(wsKey(accounts && accounts.currentUserId), JSON.stringify(state)); }
     catch (e) { toast("Could not save to localStorage", "err"); }
     updateSavedStamp();
+  }
+  function clearCurrentWorkspaceData() {
+    var key = wsKey(accounts && accounts.currentUserId);
+    try {
+      localStorage.removeItem(key);
+      if (key !== STORAGE_KEY) localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+      toast("Could not clear localStorage", "err");
+      return false;
+    }
+    state = demoWorkspace();
+    undoStack.length = 0;
+    redoStack.length = 0;
+    render();
+    updateSavedStamp();
+    return true;
   }
   // Keep the current week's completion checkpoint live so card create/move/edit
   // immediately flows into the dashboard trend and reports (PMI progress tracking).
@@ -2321,9 +2337,9 @@
         snapshot(); state = demoWorkspace(); commit(); toast("Demo workspace restored", "ok");
       });
     }));
-    row2.appendChild(mkBtn("🗑 Clear local data", "btn danger", function () {
-      confirmModal("Clear all local data?", "This permanently removes the workspace from this browser. This cannot be undone except via a JSON backup.", function () {
-        localStorage.removeItem(STORAGE_KEY); state = demoWorkspace(); undoStack.length = 0; redoStack.length = 0; commit(); toast("Local data cleared", "ok");
+    row2.appendChild(mkBtn("🗑 Clear workspace data", "btn danger", function () {
+      confirmModal("Clear current workspace data?", "This permanently removes the current profile's workspace from this browser and clears any legacy workspace copy. Local profiles remain. Export first if you want a backup.", function () {
+        if (clearCurrentWorkspaceData()) toast("Current workspace data cleared", "ok");
       });
     }));
     dataPanel.appendChild(row2);
@@ -3377,6 +3393,9 @@
       setEstimate: function (cardId, est) { var c = cardById(cardId); c.estimateHours = est; save(); },
       historyTail: function () { return state.history[state.history.length - 1]; },
       canFinanceFor: function (r) { return FINANCIAL_ROLES.indexOf(r) !== -1; },
+      currentWorkspaceKey: function () { return wsKey(accounts && accounts.currentUserId); },
+      legacyWorkspaceKey: function () { return STORAGE_KEY; },
+      clearCurrentWorkspaceRaw: clearCurrentWorkspaceData,
       uid: uid,
     },
   };
