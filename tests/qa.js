@@ -369,6 +369,24 @@
       check("project PV recalculated", Q.projectEVM(p.id).pv !== pv0, "pv " + Math.round(Q.projectEVM(p.id).pv) + " was " + Math.round(pv0));
     })();
 
+    /* ---- 8m. Card editor schedule dates ---- */
+    group("8m · Card editor start/due dates → Gantt + EVM");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && c.due; })[0];
+      var p = Q.projectById(card.projectId);
+      var pv0 = Q.projectEVM(p.id).pv;
+      var start0 = p.startDate, end0 = p.endDate;
+      var ok = Q.setCardDatesRaw(card.id, "2026-03-01", "2026-10-10");
+      var c2 = Q.cardById(card.id);
+      check("valid schedule edit accepted", ok === true);
+      check("start date saved on card", c2.startDate === "2026-03-01", "got " + c2.startDate);
+      check("due date saved on card", c2.due === "2026-10-10", "got " + c2.due);
+      check("project envelope expanded", p.startDate < start0 && p.endDate > end0, p.startDate + " → " + p.endDate);
+      check("planned value recalculated", Q.projectEVM(p.id).pv !== pv0, "pv " + Math.round(Q.projectEVM(p.id).pv) + " was " + Math.round(pv0));
+      check("invalid date order rejected", Q.setCardDatesRaw(card.id, "2026-11-01", "2026-10-01") === false && c2.startDate === "2026-03-01" && c2.due === "2026-10-10");
+    })();
+
     /* ---- 9. File intake parser ---- */
     group("9 · File intake — CSV / Markdown / JSON field extraction");
     (function () {

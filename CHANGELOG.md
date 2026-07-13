@@ -3,6 +3,14 @@
 All notable changes to Techniek OpsBoard Pro are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.5.1] — 2026-07-13
+
+### Fixed
+- Card editing now includes start dates alongside due dates, validates that due dates do not precede starts, and uses the same schedule-envelope propagation as Gantt rescheduling so edited card dates update project schedule metrics.
+
+### QA / QC
+- Suite expanded to **230 checks (230/230 passing)** with coverage for card schedule edits propagating into Gantt-scheduled cards and EVM planned value.
+
 ## [2.5.0] — 2026-06-23
 
 Implements the approved feature set from the latest-version handoff. **Branding is unchanged — the app remains Techniek OpsBoard Pro** (the rebrand in the handoff was intentionally not applied).
