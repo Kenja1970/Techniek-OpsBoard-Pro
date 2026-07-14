@@ -184,6 +184,18 @@
       check("last stage → 100%", cl.progress === 100, "got " + cl.progress);
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && (c.estimateHours || 0) > 0; })[0];
+      var bid = card.boardId, pid = card.projectId;
+      var cols = Q.columnIds(bid), lastCol = cols[cols.length - 1];
+      Q.moveCardRaw(card.id, cols[0]);
+      var ev0 = Q.projectEVM(pid).ev;
+      Q.saveCardEditorRaw(card.id, { columnId: lastCol, progress: 17 });
+      var saved = Q.cardById(card.id);
+      check("editor stage save → stageProgress", saved.progress === 100, "got " + saved.progress);
+      check("editor stage save overrides stale progress input", saved.progress !== 17, "got " + saved.progress);
+      check("editor stage save updates EV", Q.projectEVM(pid).ev > ev0, "EV " + Math.round(Q.projectEVM(pid).ev) + " from " + Math.round(ev0));
+    })();
 
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
