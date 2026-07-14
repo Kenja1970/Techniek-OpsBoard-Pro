@@ -1,6 +1,6 @@
 # Techniek OpsBoard Pro — Latest Version Implementation
 
-**Application version:** 2.5.0 · **Schema version:** 2.2.0 · **QA:** 224/224 passing
+**Application version:** 2.5.1 · **Schema version:** 2.2.0 · **QA:** 227/227 passing
 **Primary files:** `index.html`, `styles.css`, `app.js`, `tests/qa.html`, `tests/qa.js`
 
 Techniek OpsBoard Pro is a zero-dependency, local-first Kanban, project-controls, and portfolio-reporting application for engineering project delivery. Data is stored in browser `localStorage`; production use should move persistence, authentication, API keys, audit trail, and secrets to a server-side backend.
