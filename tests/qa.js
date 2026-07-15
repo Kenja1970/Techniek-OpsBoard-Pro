@@ -178,6 +178,16 @@
       var cm = Q.state().cards.filter(function (c) { return c.id === card.id; })[0];
       check("middle stage → stageProgress", cm.progress === Math.round(midIdx / (n - 1) * 100), "got " + cm.progress + " exp " + Math.round(midIdx / (n - 1) * 100));
       check("EV moved with the card", Q.projectEVM(pid).ev !== evBefore || midIdx === 0, "EV " + Math.round(Q.projectEVM(pid).ev));
+      // editor save path: changing the Stage field must use the same production
+      // stage-progress rule as drag/drop, overriding stale manual progress.
+      cm.columnId = cols[0];
+      cm.progress = 7;
+      var editorEvBefore = Q.projectEVM(pid).ev;
+      Q.saveCardStageRaw(card.id, cols[midIdx]);
+      var ce = Q.state().cards.filter(function (c) { return c.id === card.id; })[0];
+      var editorExpected = Math.round(midIdx / (n - 1) * 100);
+      check("editor stage save → stageProgress", ce.progress === editorExpected, "got " + ce.progress + " exp " + editorExpected);
+      check("editor stage save updates EV", Q.projectEVM(pid).ev !== editorEvBefore || editorExpected === 7, "EV " + Math.round(Q.projectEVM(pid).ev));
       // last column = 100%
       Q.moveCardRaw(card.id, cols[n - 1]);
       var cl = Q.state().cards.filter(function (c) { return c.id === card.id; })[0];
