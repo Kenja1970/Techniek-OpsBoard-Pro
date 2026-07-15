@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -2599,9 +2599,8 @@
     var c = cardById(cardId);
     if (!c) return;
     var b = activeBoard();
-    var changedCol = c.columnId !== colId;
     mutate(function () {
-      c.columnId = colId;
+      syncCardStageProgress(c, b, colId);
       // Reorder: assign sequential order among cards in this column.
       var siblings = boardCards(b.id).filter(function (x) { return x.columnId === colId && x.id !== cardId; })
         .sort(function (a, d) { return a.order - d.order; });
@@ -2609,15 +2608,20 @@
       if (insertAt < 0) insertAt = siblings.length;
       siblings.splice(insertAt, 0, c);
       siblings.forEach(function (s, i) { s.order = i; });
-      // Stage drives percent-complete so every move flows into progress, EV,
-      // resource allocation, and all reports (PMI: earned value tracks the board).
-      if (changedCol) {
-        c.progress = stageProgress(b, colId);
-        var nm = (b.columns.filter(function (x) { return x.id === colId; })[0] || {}).name;
-        var last = b.columns[b.columns.length - 1];
-        logActivity(c, "Moved to " + nm + (colId === last.id ? " (completed)" : " (" + c.progress + "%)"));
-      }
     });
+  }
+  function syncCardStageProgress(c, b, colId) {
+    var changedCol = c.columnId !== colId;
+    c.columnId = colId;
+    // Stage drives percent-complete so every stage save flows into progress, EV,
+    // resource allocation, and all reports (PMI: earned value tracks the board).
+    if (changedCol) {
+      c.progress = stageProgress(b, colId);
+      var nm = (b.columns.filter(function (x) { return x.id === colId; })[0] || {}).name;
+      var last = b.columns[b.columns.length - 1];
+      logActivity(c, "Moved to " + nm + (colId === last.id ? " (completed)" : " (" + c.progress + "%)"));
+    }
+    return changedCol;
   }
   // Percent-complete implied by a card's stage position: first column 0%, last 100%.
   function stageProgress(b, colId) {
@@ -2776,9 +2780,9 @@
       }).filter(function (x) { return x.text.trim(); });
       var wasNew = !!c._new;
       mutate(function () {
+        var nextColId = $("#fCol").value;
         c.title = title;
         c.desc = $("#fDesc").value;
-        c.columnId = $("#fCol").value;
         c.assigneeId = $("#fAssignee").value || null;
         c.priority = $("#fPrio").value;
         c.type = $("#fType").value;
@@ -2790,6 +2794,7 @@
         c.milestone = $("#fMilestone").checked;
         c.labels = labels;
         c.checklist = checklist;
+        syncCardStageProgress(c, b, nextColId);
         if (wasNew) { delete c._new; logActivity(c, "Card created"); state.cards.push(c); }
         else logActivity(c, "Card updated");
       });
@@ -3373,6 +3378,7 @@
       cardById: cardById,
       progressFromHours: progressFromHours, loggedFromProgress: loggedFromProgress,
       moveCardRaw: function (cardId, colId) { var c = cardById(cardId); var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0]; var prevActive = state.activeBoardId; state.activeBoardId = c.boardId; moveCard(cardId, colId, null); state.activeBoardId = prevActive; },
+      saveCardStageRaw: function (cardId, colId) { var c = cardById(cardId); var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0]; syncCardStageProgress(c, b, colId); save(); return c; },
       addCardRaw: function (card) { state.cards.push(card); save(); },
       setEstimate: function (cardId, est) { var c = cardById(cardId); c.estimateHours = est; save(); },
       historyTail: function () { return state.history[state.history.length - 1]; },
