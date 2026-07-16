@@ -185,6 +185,30 @@
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
 
+    /* ---- 8b.1. Editor stage save uses the same progress propagation ---- */
+    group("8b.1 · Card editor stage saves propagate progress and metrics");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && c.assigneeId && !Q.isDone(c) && (c.estimateHours || 0) > (c.loggedHours || 0); })[0];
+      if (!card) { check("fixture available", false, "no editor-save candidate"); return; }
+      var pid = card.projectId, rid = card.assigneeId, bid = card.boardId;
+      var cols = Q.columnIds(bid);
+      var targetCol = cols[cols.length - 1];
+      var ev0 = Q.projectEVM(pid).ev;
+      var alloc0 = Q.resourceUtil(rid).allocated;
+      var done0 = Q.portfolioTotals().done;
+      var remaining = (card.estimateHours || 0) - (card.loggedHours || 0);
+      Q.saveCardDetailsRaw(card.id, { columnId: targetCol, progress: 12 });
+      var saved = Q.cardById(card.id);
+      check("editor stage save uses stage progress", saved.progress === 100, "got " + saved.progress);
+      check("editor stage save marks done", Q.isDone(saved));
+      check("editor stage save moves EV", Q.projectEVM(pid).ev >= ev0, "Δ " + Math.round(Q.projectEVM(pid).ev - ev0));
+      check("editor stage save drops allocation", approx(Q.resourceUtil(rid).allocated, alloc0 - remaining, 0.5), "Δ " + (Q.resourceUtil(rid).allocated - alloc0).toFixed(1));
+      check("editor stage save updates history", Q.portfolioTotals().done === done0 + 1 && Q.historyTail().completed === Q.portfolioTotals().done);
+      Q.saveCardDetailsRaw(card.id, { columnId: targetCol, progress: 37 });
+      check("same-stage editor save preserves manual progress", Q.cardById(card.id).progress === 37, "got " + Q.cardById(card.id).progress);
+    })();
+
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
     Q.resetDemo();

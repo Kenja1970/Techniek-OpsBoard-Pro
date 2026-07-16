@@ -1,7 +1,7 @@
 # QA / QC Report — Techniek OpsBoard Pro
 
-**Version:** 2.5.0  
-**Result:** ✅ **224 / 224 checks passed · 0 failures**  
+**Version:** 2.5.1  
+**Result:** ✅ **230 / 230 checks passed · 0 failures**  
 **Method:** Browser-based red-team suite (`tests/qa.html` + `tests/qa.js`) that drives the **real** production calculation and mutation code paths via the `window.TechniekOpsBoard._qa` API and **independently re-derives every metric from raw card data**, so an implementation bug cannot be masked by an identical bug in the test. Run it any time by opening `tests/qa.html`.
 
 ## How to run
@@ -26,6 +26,7 @@ The page renders a pass/fail report and exposes machine-readable results at `win
 | 4 | Portfolio totals aggregate projects (+ dashboard counts) | 5 | ✅ 5/5 |
 | 8 | Critical path (longest dependency chain) | 5 | ✅ 5/5 |
 | 8b | Stage drives % complete → reports stay in sync | 5 | ✅ 5/5 |
+| 8b.1 | Card editor stage saves propagate progress and metrics | 6 | ✅ 6/6 |
 | 8c | Program EVM aggregates all projects (program suite) | 10 | ✅ 10/10 |
 | 8d | Project administration — add & delete | 5 | ✅ 5/5 |
 | 8e | Change control — CO approval applies budget/schedule/scope | 12 | ✅ 12/12 |
@@ -39,7 +40,7 @@ The page renders a pass/fail report and exposes machine-readable results at `win
 | 9 | File intake — CSV / Markdown / JSON extraction | 9 | ✅ 9/9 |
 | 10 | Role-based financial visibility | 6 | ✅ 6/6 |
 | 11 | Workspace JSON round-trip integrity | 4 | ✅ 4/4 |
-| | **Total** | **224** | ✅ **224/224** |
+| | **Total** | **230** | ✅ **230/230** |
 
 > Groups 1–3 scale with the demo workspace (now 6 projects, 11 resources): 24 / 48 / 33. Group 4 also verifies dashboard counts span all cards.
 
@@ -48,7 +49,7 @@ The page renders a pass/fail report and exposes machine-readable results at `win
 The suite proves that **moving and creating cards directly impacts every dependent structure**, exactly as a PMI-managed portfolio requires:
 
 - **Create a card** → the owning project's card count increments and its **committed cost / BAC** rises by `estimate × cost rate` (group 5).
-- **Move a card to *any* stage** → its percent-complete is set by stage position (first 0% → last 100%), so **Earned Value, the project rollup, the client billing snapshot, resource allocation, and the dashboard trend all move with it** — not only when it reaches Done (groups 6, 8b).
+- **Move or editor-save a card to *any* stage** → its percent-complete is set by stage position (first 0% → last 100%), so **Earned Value, the project rollup, the client billing snapshot, resource allocation, and the dashboard trend all move with it** — not only when it reaches Done (groups 6, 8b, 8b.1).
 - **Program roll-up** → the whole portfolio is reported as one PMI program: ΣBAC/ΣPV/ΣEV/ΣAC with aggregate CPI = ΣEV/ΣAC and SPI = ΣEV/ΣPV (group 8c).
 - **Approve a change order** → the project's budget, schedule, and scope (new cards) update, and that flows into margin, project EVM, and **program** EVM; reversing the approval undoes it all (groups 8e, 8f).
 - **Edit an estimate** → **committed cost and BAC** move by `Δestimate × cost rate` (group 7).
@@ -61,4 +62,4 @@ For each financial and EVM figure, the test re-computes the expected value from 
 
 ## Result
 
-v2.5.0 passes **224/224** with zero console errors. This round adds A/E financial controls (earned multiplier, contribution-margin % with target status), PMO resource administration, FV/EAC history, Gantt drag-rescheduling, and card effort synchronization — all independently re-derived (groups 8g–8l). The suite is committed so every future change (including the nightly routine) can be re-validated.
+v2.5.1 passes **230/230** with zero console errors. This round adds focused coverage that card editor stage saves use the same stage-derived progress rule as drag/drop while same-stage saves preserve manual progress. The suite is committed so every future change (including the nightly routine) can be re-validated.

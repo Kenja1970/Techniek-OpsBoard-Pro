@@ -3,6 +3,14 @@
 All notable changes to Techniek OpsBoard Pro are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.5.1] — 2026-07-16
+
+### Fixed
+- Card editor stage changes now apply the same stage-derived percent-complete rule used by drag/drop, so saving a card into a later stage immediately propagates into Earned Value, resource allocation, portfolio history, and reports. Same-stage editor saves still preserve manual effort/progress edits.
+
+### QA / QC
+- Suite expanded to **230 checks (230/230 passing)** with focused coverage for card-editor stage saves and downstream metric propagation.
+
 ## [2.5.0] — 2026-06-23
 
 Implements the approved feature set from the latest-version handoff. **Branding is unchanged — the app remains Techniek OpsBoard Pro** (the rebrand in the handoff was intentionally not applied).
