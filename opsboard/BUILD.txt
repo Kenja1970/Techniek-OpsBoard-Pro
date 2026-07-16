@@ -1,0 +1,4 @@
+Techniek OpsBoard Pro 2.5.1
+Built: 2026-07-16T06:04:28.124Z
+Source commit: 2295636
+Release command: pnpm run release
