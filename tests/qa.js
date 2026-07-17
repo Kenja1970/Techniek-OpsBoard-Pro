@@ -185,6 +185,34 @@
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
 
+    /* ---- 8b.1. Card editor stage saves use the same propagation rule ---- */
+    group("8b.1 · Card editor stage saves propagate progress + metrics");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) {
+        return c.projectId && c.assigneeId && !Q.isDone(c) && (c.estimateHours || 0) > (c.loggedHours || 0);
+      })[0];
+      if (!card) { check("fixture available", false, "no editable active card"); return; }
+      var bid = card.boardId, pid = card.projectId, rid = card.assigneeId;
+      var cols = Q.columnIds(bid), last = cols[cols.length - 1];
+      var expectedLogged = (card.loggedHours || 0) + 1;
+      Q.saveCardEditRaw(card.id, { progress: 13, loggedHours: expectedLogged });
+      var same = Q.cardById(card.id);
+      check("same-stage edit keeps manual progress", same.progress === 13, "got " + same.progress);
+      check("same-stage logged hours persist", approx(same.loggedHours, expectedLogged, 0.1), "logged " + same.loggedHours + " exp " + expectedLogged);
+
+      var evBefore = Q.projectEVM(pid).ev;
+      var allocBefore = Q.resourceUtil(rid).allocated;
+      var doneBefore = Q.portfolioTotals().done;
+      var remaining = Math.max(0, (same.estimateHours || 0) - (same.loggedHours || 0));
+      Q.saveCardEditRaw(card.id, { columnId: last, progress: 13 });
+      var moved = Q.cardById(card.id);
+      check("stage save overrides stale progress", moved.progress === 100, "got " + moved.progress);
+      check("EV updates from editor stage save", Q.projectEVM(pid).ev > evBefore, "EV " + Math.round(Q.projectEVM(pid).ev) + " was " + Math.round(evBefore));
+      check("resource allocation drops when editor saves Done", approx(Q.resourceUtil(rid).allocated, allocBefore - remaining, 0.5), "alloc " + Q.resourceUtil(rid).allocated + " exp " + (allocBefore - remaining));
+      check("history checkpoint follows editor completion", Q.historyTail().completed === doneBefore + 1, "hist " + Q.historyTail().completed + " exp " + (doneBefore + 1));
+    })();
+
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
     Q.resetDemo();
