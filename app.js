@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -619,6 +619,7 @@
   }
   function resourceById(id) { return state.resources.filter(function (r) { return r.id === id; })[0] || null; }
   function projectById(id) { return state.projects.filter(function (p) { return p.id === id; })[0] || null; }
+  function boardById(id) { return state.boards.filter(function (b) { return b.id === id; })[0] || null; }
   function cardById(id) { return state.cards.filter(function (c) { return c.id === id; })[0] || null; }
   function boardCards(boardId) { return state.cards.filter(function (c) { return c.boardId === boardId; }); }
 
@@ -2687,6 +2688,34 @@
     });
   }
 
+  function saveCardEditorFields(c, b, values, wasNew) {
+    var has = function (key) { return Object.prototype.hasOwnProperty.call(values, key); };
+    var previousColumnId = c.columnId;
+    var nextColumnId = has("columnId") ? values.columnId : c.columnId;
+    if (!b.columns.some(function (col) { return col.id === nextColumnId; })) nextColumnId = b.columns[0].id;
+
+    c.title = has("title") ? String(values.title).trim() : c.title;
+    c.desc = has("desc") ? values.desc : c.desc;
+    c.columnId = nextColumnId;
+    c.assigneeId = has("assigneeId") ? (values.assigneeId || null) : c.assigneeId;
+    c.priority = has("priority") ? values.priority : c.priority;
+    c.type = has("type") ? values.type : c.type;
+    c.projectId = has("projectId") ? (values.projectId || null) : c.projectId;
+    c.due = has("due") ? (values.due || null) : c.due;
+    c.estimateHours = has("estimateHours") ? (parseFloat(values.estimateHours) || 0) : c.estimateHours;
+    c.loggedHours = has("loggedHours") ? (parseFloat(values.loggedHours) || 0) : c.loggedHours;
+    c.milestone = has("milestone") ? !!values.milestone : c.milestone;
+    c.labels = has("labels") ? values.labels.slice() : c.labels;
+    c.checklist = has("checklist") ? values.checklist.slice() : c.checklist;
+
+    if (wasNew || previousColumnId !== c.columnId) c.progress = stageProgress(b, c.columnId);
+    else c.progress = clamp(parseInt(has("progress") ? values.progress : c.progress, 10) || 0, 0, 100);
+
+    if (wasNew) logActivity(c, "Card created");
+    else if (previousColumnId !== c.columnId) logActivity(c, "Moved to " + columnName(c) + " via editor (" + c.progress + "%)");
+    else logActivity(c, "Card updated");
+  }
+
   function openCardEditor(cardId) {
     if (!canEdit() && cardId) return openCardReadonly(cardId);
     if (!canEdit()) { toast("Viewer role is read-only", "err"); return; }
@@ -2776,22 +2805,23 @@
       }).filter(function (x) { return x.text.trim(); });
       var wasNew = !!c._new;
       mutate(function () {
-        c.title = title;
-        c.desc = $("#fDesc").value;
-        c.columnId = $("#fCol").value;
-        c.assigneeId = $("#fAssignee").value || null;
-        c.priority = $("#fPrio").value;
-        c.type = $("#fType").value;
-        c.projectId = $("#fProject").value || null;
-        c.due = $("#fDue").value || null;
-        c.estimateHours = parseFloat($("#fEst").value) || 0;
-        c.loggedHours = parseFloat($("#fLogged").value) || 0;
-        c.progress = clamp(parseInt($("#fProgress").value, 10) || 0, 0, 100);
-        c.milestone = $("#fMilestone").checked;
-        c.labels = labels;
-        c.checklist = checklist;
-        if (wasNew) { delete c._new; logActivity(c, "Card created"); state.cards.push(c); }
-        else logActivity(c, "Card updated");
+        saveCardEditorFields(c, b, {
+          title: title,
+          desc: $("#fDesc").value,
+          columnId: $("#fCol").value,
+          assigneeId: $("#fAssignee").value || null,
+          priority: $("#fPrio").value,
+          type: $("#fType").value,
+          projectId: $("#fProject").value || null,
+          due: $("#fDue").value || null,
+          estimateHours: $("#fEst").value,
+          loggedHours: $("#fLogged").value,
+          progress: $("#fProgress").value,
+          milestone: $("#fMilestone").checked,
+          labels: labels,
+          checklist: checklist,
+        }, wasNew);
+        if (wasNew) { delete c._new; state.cards.push(c); }
       });
       closeModal();
       toast(wasNew ? "Card created" : "Card saved", "ok");
@@ -3373,6 +3403,7 @@
       cardById: cardById,
       progressFromHours: progressFromHours, loggedFromProgress: loggedFromProgress,
       moveCardRaw: function (cardId, colId) { var c = cardById(cardId); var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0]; var prevActive = state.activeBoardId; state.activeBoardId = c.boardId; moveCard(cardId, colId, null); state.activeBoardId = prevActive; },
+      saveCardEditorRaw: function (cardId, values) { var c = cardById(cardId); saveCardEditorFields(c, boardById(c.boardId), values || {}, false); save(); return c; },
       addCardRaw: function (card) { state.cards.push(card); save(); },
       setEstimate: function (cardId, est) { var c = cardById(cardId); c.estimateHours = est; save(); },
       historyTail: function () { return state.history[state.history.length - 1]; },
