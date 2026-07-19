@@ -405,6 +405,27 @@
       check("no orphan card columns", s.cards.every(function (c) { var b = s.boards.filter(function (x) { return x.id === c.boardId; })[0]; return b && b.columns.some(function (col) { return col.id === c.columnId; }); }));
     })();
 
+    /* ---- 11b. Profile-aware local data clear ---- */
+    group("11b · Clear local data removes the active profile workspace");
+    Q.resetDemo();
+    (function () {
+      var keys = Q.storageKeys();
+      var accountSnapshot = localStorage.getItem(keys.accounts);
+      var stale = JSON.parse(JSON.stringify(Q.state()));
+      stale.projects[0].name = "QA stale persisted project";
+      stale.cards[0].title = "QA stale persisted card";
+      localStorage.setItem(keys.legacyWorkspace, JSON.stringify(stale));
+      localStorage.setItem(keys.currentWorkspace, JSON.stringify(stale));
+      Q.clearLocalDataRaw();
+      var activeRaw = localStorage.getItem(keys.currentWorkspace);
+      var active = activeRaw ? JSON.parse(activeRaw) : null;
+      check("active profile key is isolated", keys.currentWorkspace !== keys.legacyWorkspace, keys.currentWorkspace);
+      check("active profile workspace refreshed", active && active.projects[0].name !== "QA stale persisted project");
+      check("legacy workspace key removed", localStorage.getItem(keys.legacyWorkspace) === null);
+      check("local profiles preserved", localStorage.getItem(keys.accounts) === accountSnapshot && !!accountSnapshot);
+      check("in-memory workspace refreshed", Q.state().projects[0].name !== "QA stale persisted project");
+    })();
+
     render();
   }
 

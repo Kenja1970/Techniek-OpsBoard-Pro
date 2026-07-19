@@ -1,0 +1,9 @@
+{
+  "name": "techniek-opsboard-pro",
+  "version": "2.5.1",
+  "private": true,
+  "description": "Zero-dependency static release harness for Techniek OpsBoard Pro.",
+  "scripts": {
+    "release": "node scripts/release.mjs"
+  }
+}
