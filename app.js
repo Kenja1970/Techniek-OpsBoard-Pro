@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -620,6 +620,7 @@
   function resourceById(id) { return state.resources.filter(function (r) { return r.id === id; })[0] || null; }
   function projectById(id) { return state.projects.filter(function (p) { return p.id === id; })[0] || null; }
   function cardById(id) { return state.cards.filter(function (c) { return c.id === id; })[0] || null; }
+  function boardById(id) { return state.boards.filter(function (b) { return b.id === id; })[0] || null; }
   function boardCards(boardId) { return state.cards.filter(function (c) { return c.boardId === boardId; }); }
 
   function role() { return state.settings.role; }
@@ -2613,11 +2614,14 @@
       // resource allocation, and all reports (PMI: earned value tracks the board).
       if (changedCol) {
         c.progress = stageProgress(b, colId);
-        var nm = (b.columns.filter(function (x) { return x.id === colId; })[0] || {}).name;
-        var last = b.columns[b.columns.length - 1];
-        logActivity(c, "Moved to " + nm + (colId === last.id ? " (completed)" : " (" + c.progress + "%)"));
+        logActivity(c, stageActivityText(b, colId, c.progress));
       }
     });
+  }
+  function stageActivityText(b, colId, progress) {
+    var nm = (b.columns.filter(function (x) { return x.id === colId; })[0] || {}).name || "Unknown stage";
+    var last = b.columns[b.columns.length - 1];
+    return "Moved to " + nm + (last && colId === last.id ? " (completed)" : " (" + progress + "%)");
   }
   // Percent-complete implied by a card's stage position: first column 0%, last 100%.
   function stageProgress(b, colId) {
@@ -2685,6 +2689,42 @@
         order: boardCards(b.id).filter(function (c) { return c.columnId === colId; }).length,
       });
     });
+  }
+
+  function hasOwn(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+  function cardEditorValue(values, key, fallback) { return hasOwn(values, key) ? values[key] : fallback; }
+  function applyCardEditorSave(c, values) {
+    var wasNew = !!c._new;
+    var oldColumnId = c.columnId;
+    var nextColumnId = cardEditorValue(values, "columnId", c.columnId);
+    var b = boardById(c.boardId);
+    var changedStage = oldColumnId !== nextColumnId;
+
+    c.title = String(cardEditorValue(values, "title", c.title)).trim();
+    c.desc = String(cardEditorValue(values, "desc", c.desc || ""));
+    c.columnId = nextColumnId;
+    c.assigneeId = cardEditorValue(values, "assigneeId", c.assigneeId) || null;
+    c.priority = cardEditorValue(values, "priority", c.priority);
+    c.type = cardEditorValue(values, "type", c.type);
+    c.projectId = cardEditorValue(values, "projectId", c.projectId) || null;
+    c.due = cardEditorValue(values, "due", c.due) || null;
+    c.estimateHours = Math.max(0, parseFloat(cardEditorValue(values, "estimateHours", c.estimateHours)) || 0);
+    c.loggedHours = Math.max(0, parseFloat(cardEditorValue(values, "loggedHours", c.loggedHours)) || 0);
+    c.progress = changedStage && b ? stageProgress(b, nextColumnId) : clamp(parseInt(cardEditorValue(values, "progress", c.progress), 10) || 0, 0, 100);
+    c.milestone = !!cardEditorValue(values, "milestone", c.milestone);
+    c.labels = hasOwn(values, "labels") ? values.labels.slice() : (c.labels || []).slice();
+    c.checklist = hasOwn(values, "checklist") ? values.checklist.slice() : (c.checklist || []).slice();
+
+    if (wasNew) {
+      delete c._new;
+      logActivity(c, "Card created");
+      state.cards.push(c);
+    } else if (changedStage && b) {
+      logActivity(c, stageActivityText(b, nextColumnId, c.progress));
+    } else {
+      logActivity(c, "Card updated");
+    }
+    return { wasNew: wasNew, changedStage: changedStage };
   }
 
   function openCardEditor(cardId) {
@@ -2776,22 +2816,22 @@
       }).filter(function (x) { return x.text.trim(); });
       var wasNew = !!c._new;
       mutate(function () {
-        c.title = title;
-        c.desc = $("#fDesc").value;
-        c.columnId = $("#fCol").value;
-        c.assigneeId = $("#fAssignee").value || null;
-        c.priority = $("#fPrio").value;
-        c.type = $("#fType").value;
-        c.projectId = $("#fProject").value || null;
-        c.due = $("#fDue").value || null;
-        c.estimateHours = parseFloat($("#fEst").value) || 0;
-        c.loggedHours = parseFloat($("#fLogged").value) || 0;
-        c.progress = clamp(parseInt($("#fProgress").value, 10) || 0, 0, 100);
-        c.milestone = $("#fMilestone").checked;
-        c.labels = labels;
-        c.checklist = checklist;
-        if (wasNew) { delete c._new; logActivity(c, "Card created"); state.cards.push(c); }
-        else logActivity(c, "Card updated");
+        applyCardEditorSave(c, {
+          title: title,
+          desc: $("#fDesc").value,
+          columnId: $("#fCol").value,
+          assigneeId: $("#fAssignee").value || null,
+          priority: $("#fPrio").value,
+          type: $("#fType").value,
+          projectId: $("#fProject").value || null,
+          due: $("#fDue").value || null,
+          estimateHours: $("#fEst").value,
+          loggedHours: $("#fLogged").value,
+          progress: $("#fProgress").value,
+          milestone: $("#fMilestone").checked,
+          labels: labels,
+          checklist: checklist,
+        });
       });
       closeModal();
       toast(wasNew ? "Card created" : "Card saved", "ok");
@@ -3373,6 +3413,7 @@
       cardById: cardById,
       progressFromHours: progressFromHours, loggedFromProgress: loggedFromProgress,
       moveCardRaw: function (cardId, colId) { var c = cardById(cardId); var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0]; var prevActive = state.activeBoardId; state.activeBoardId = c.boardId; moveCard(cardId, colId, null); state.activeBoardId = prevActive; },
+      saveCardEditorRaw: function (cardId, values) { var c = cardById(cardId); if (!c) return null; mutate(function () { applyCardEditorSave(c, values || {}); }); return c; },
       addCardRaw: function (card) { state.cards.push(card); save(); },
       setEstimate: function (cardId, est) { var c = cardById(cardId); c.estimateHours = est; save(); },
       historyTail: function () { return state.history[state.history.length - 1]; },
