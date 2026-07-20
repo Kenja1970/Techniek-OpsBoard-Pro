@@ -185,6 +185,31 @@
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
 
+    /* ---- 8b.1. Card editor stage save cascades like drag/drop ---- */
+    group("8b.1 · Card editor stage save propagates progress + metrics");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && c.assigneeId && !Q.isDone(c) && (c.estimateHours || 0) > (c.loggedHours || 0); })[0];
+      if (!card) { check("fixture available", false, "no editable card"); return; }
+      var cols = Q.columnIds(card.boardId);
+      var pid = card.projectId, rid = card.assigneeId;
+      Q.moveCardRaw(card.id, cols[0]);
+      Q.saveCardEditorRaw(card.id, { columnId: cols[0], progress: 37 });
+      var sameStage = Q.cardById(card.id);
+      check("same-stage editor save keeps manual progress", sameStage.progress === 37, "got " + sameStage.progress);
+      var ev0 = Q.projectEVM(pid).ev;
+      var alloc0 = Q.resourceUtil(rid).allocated;
+      var done0 = Q.portfolioTotals().done;
+      var remaining = Math.max(0, (sameStage.estimateHours || 0) - (sameStage.loggedHours || 0));
+      Q.saveCardEditorRaw(card.id, { columnId: cols[cols.length - 1], progress: 12 });
+      var moved = Q.cardById(card.id);
+      check("editor stage save → Done", Q.isDone(moved));
+      check("editor stage save overrides stale progress with 100%", moved.progress === 100, "got " + moved.progress);
+      check("EV rises after editor stage save", Q.projectEVM(pid).ev > ev0, "EV " + Math.round(Q.projectEVM(pid).ev) + " was " + Math.round(ev0));
+      check("resource allocation drops after editor Done save", approx(Q.resourceUtil(rid).allocated, alloc0 - remaining, 0.5), "Δ " + (Q.resourceUtil(rid).allocated - alloc0).toFixed(1));
+      check("history checkpoint follows editor Done save", Q.portfolioTotals().done === done0 + 1 && Q.historyTail().completed === Q.portfolioTotals().done, "done " + Q.portfolioTotals().done + " hist " + Q.historyTail().completed);
+    })();
+
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
     Q.resetDemo();
