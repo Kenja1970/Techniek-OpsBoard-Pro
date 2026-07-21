@@ -185,6 +185,62 @@
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
 
+    /* ---- 8b.1. Card editor save reliability ---- */
+    group("8b.1 · Card editor save → schedule validation + metric propagation");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && c.assigneeId && (c.estimateHours || 0) > 0 && !Q.isDone(c); })[0];
+      if (!card) { check("fixture available", false, "no editable project card"); return; }
+      var pid = card.projectId;
+      var cols = Q.columnIds(card.boardId);
+      var currentIdx = cols.indexOf(card.columnId);
+      var midIdx = Math.max(1, Math.floor((cols.length - 1) / 2));
+      if (midIdx === currentIdx) midIdx = Math.min(cols.length - 1, midIdx + 1);
+      var ev0 = Q.projectEVM(pid).ev;
+      function fields(c, extra) {
+        var f = {
+          title: c.title,
+          desc: c.desc || "",
+          columnId: c.columnId,
+          assigneeId: c.assigneeId || null,
+          priority: c.priority,
+          type: c.type,
+          projectId: c.projectId || null,
+          startDate: c.startDate || null,
+          due: c.due || null,
+          estimateHours: c.estimateHours || 0,
+          loggedHours: c.loggedHours || 0,
+          progress: c.progress || 0,
+          milestone: !!c.milestone,
+          labels: (c.labels || []).slice(),
+          checklist: (c.checklist || []).slice(),
+        };
+        for (var k in extra) f[k] = extra[k];
+        return f;
+      }
+      var ok = Q.applyCardEditorSaveRaw(card.id, fields(card, {
+        columnId: cols[midIdx],
+        startDate: "2026-07-01",
+        due: "2026-07-20",
+      }));
+      var saved = Q.cardById(card.id);
+      var expectedProgress = Q.stageProgress(saved.boardId, cols[midIdx]);
+      check("editor save accepted valid schedule", ok && ok.ok);
+      check("start date persisted", saved.startDate === "2026-07-01", "got " + saved.startDate);
+      check("due date persisted", saved.due === "2026-07-20", "got " + saved.due);
+      check("stage edit applies stage progress", saved.progress === expectedProgress, "got " + saved.progress + " exp " + expectedProgress);
+      check("EV moved after editor stage save", Q.projectEVM(pid).ev !== ev0, "EV " + Math.round(Q.projectEVM(pid).ev) + " was " + Math.round(ev0));
+      check("history checkpoint updated", Q.historyTail().completed === Q.portfolioTotals().done);
+      var manual = Q.applyCardEditorSaveRaw(saved.id, fields(saved, { progress: 37 }));
+      saved = Q.cardById(card.id);
+      check("same-stage save preserves manual progress", manual && manual.ok && saved.progress === 37, "got " + saved.progress);
+      var prevStart = saved.startDate, prevDue = saved.due;
+      var bad = Q.applyCardEditorSaveRaw(saved.id, fields(saved, { startDate: "2026-08-01", due: "2026-07-01" }));
+      saved = Q.cardById(card.id);
+      check("start after due is rejected", bad && bad.ok === false, bad && bad.message);
+      check("rejected schedule leaves dates unchanged", saved.startDate === prevStart && saved.due === prevDue, "got " + saved.startDate + " / " + saved.due);
+    })();
+
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
     Q.resetDemo();

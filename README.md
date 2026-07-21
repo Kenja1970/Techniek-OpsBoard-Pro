@@ -4,7 +4,7 @@ A professional, **local-first Kanban + portfolio management board** for engineer
 
 > All seeded content is **fictional Techniek demo data**. Currency is **USD ($)**, dates are US-formatted, and reporting follows **PMI / PMBOK** practices (Earned Value Management).
 
-![version](https://img.shields.io/badge/version-2.5.0-blue) ![stack](https://img.shields.io/badge/stack-vanilla%20JS-yellow) ![build](https://img.shields.io/badge/build-none%20required-success) ![qa](https://img.shields.io/badge/QA-224%2F224%20passing-success) ![pm](https://img.shields.io/badge/PMI%2FPMBOK-EVM%20%C2%B7%20A%2FE%20Multiplier%20%C2%B7%20Change%20Control-0f766e)
+![version](https://img.shields.io/badge/version-2.5.1-blue) ![stack](https://img.shields.io/badge/stack-vanilla%20JS-yellow) ![build](https://img.shields.io/badge/build-none%20required-success) ![qa](https://img.shields.io/badge/QA-233%2F233%20passing-success) ![pm](https://img.shields.io/badge/PMI%2FPMBOK-EVM%20%C2%B7%20A%2FE%20Multiplier%20%C2%B7%20Change%20Control-0f766e)
 
 **Live:** https://kenja1970.github.io/Techniek-OpsBoard-Pro/
 
@@ -51,7 +51,7 @@ There is **no build pipeline** — `index.html`, `styles.css`, and `app.js` are 
 - **Multi-user profiles** — local sign-in/sign-out with isolated per-user workspaces (each profile keeps its own boards and data), optional salted-hash passphrases, and an enterprise-SSO entry point. See "Accounts" below.
 - **Kanban** — native drag & drop, editable/reorderable columns, WIP limits, quick-add, filters by assignee/priority/text.
 - **Scales to 200+ cards** — windowed column rendering ("Show more"), collapsible columns, compact density mode, a per-board card filter, and **per-stage filters** inside any column that overflows its window. A synthetic-load generator (Settings) lets you stress-test it.
-- **Cards** — title, description, assignee, priority, type, labels, due/start dates, estimate & logged hours, progress, milestone flag, checklist, dependencies, and an activity log.
+- **Cards** — title, description, assignee, priority, type, labels, start/due dates with validation, estimate & logged hours, progress, milestone flag, checklist, dependencies, and an activity log.
 - **Gantt & Critical Path** — date-positioned bars with weekly gridlines, progress fill, and automatic highlighting of the longest dependency chain (critical path).
 - **Risk Register (PMBOK)** — probability × impact heat matrix, response strategy (Avoid/Mitigate/Transfer/Accept), owner, status, and triggers.
 - **Project administration & integrated change control** — add/edit/delete projects; raise **change orders** that, on CCB approval, adjust the project's budget and schedule baseline and add scope (new cards) — which flows straight into EVM, margin, billing, and the dashboard. A Change Control register tracks every request, decision, and baseline impact.
@@ -107,7 +107,7 @@ On first launch your existing data is migrated into a default **Local Admin** pr
 
 ## Quality (QA / QC)
 
-A browser-based red-team suite lives in [`tests/qa.html`](tests/qa.html) (open it to run). It independently re-derives every financial/EVM/resource metric from raw data and asserts PMI reactivity — that creating, moving, and editing cards cascades into rollups, EVM (project **and** program), resources, the portfolio, and the weekly trend. Current status: **224/224 checks passing** — see [`docs/qa/QA-REPORT.md`](docs/qa/QA-REPORT.md).
+A browser-based red-team suite lives in [`tests/qa.html`](tests/qa.html) (open it to run). It independently re-derives every financial/EVM/resource metric from raw data and asserts PMI reactivity — that creating, moving, and editing cards cascades into rollups, EVM (project **and** program), resources, the portfolio, and the weekly trend. Current status: **233/233 checks passing** — see [`docs/qa/QA-REPORT.md`](docs/qa/QA-REPORT.md).
 
 ## Roles & financial visibility
 
