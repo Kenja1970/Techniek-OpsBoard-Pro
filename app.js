@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -696,6 +696,42 @@
   // Card effort synchronization helpers (shared by the editor and QA).
   function progressFromHours(est, logged) { return est > 0 ? clamp(Math.round(logged / est * 100), 0, 100) : 0; }
   function loggedFromProgress(est, progress) { return est > 0 ? Math.round(est * clamp(progress, 0, 100) / 100 * 10) / 10 : 0; }
+  function boardById(id) { return state.boards.filter(function (b) { return b.id === id; })[0] || null; }
+  function validateSchedule(startDate, dueDate) {
+    if (startDate && dueDate && startDate > dueDate) return "Start date must be on or before due date";
+    return "";
+  }
+  function applyCardEditorSave(c, fields, wasNew) {
+    var title = String(fields.title || "").trim();
+    if (!title) return { ok: false, message: "Title is required" };
+    var startDate = fields.startDate || null;
+    var due = fields.due || null;
+    var scheduleError = validateSchedule(startDate, due);
+    if (scheduleError) return { ok: false, message: scheduleError };
+    var prevCol = c.columnId;
+    c.title = title;
+    c.desc = fields.desc || "";
+    c.columnId = fields.columnId || c.columnId;
+    c.assigneeId = fields.assigneeId || null;
+    c.priority = fields.priority || "medium";
+    c.type = fields.type || "Task";
+    c.projectId = fields.projectId || null;
+    c.startDate = startDate;
+    c.due = due;
+    c.estimateHours = parseFloat(fields.estimateHours) || 0;
+    c.loggedHours = parseFloat(fields.loggedHours) || 0;
+    c.progress = clamp(parseInt(fields.progress, 10) || 0, 0, 100);
+    c.milestone = !!fields.milestone;
+    c.labels = fields.labels || [];
+    c.checklist = fields.checklist || [];
+    if (prevCol !== c.columnId) {
+      var b = boardById(c.boardId);
+      if (b) c.progress = stageProgress(b, c.columnId);
+    }
+    if (wasNew) { delete c._new; logActivity(c, "Card created"); state.cards.push(c); }
+    else logActivity(c, "Card updated");
+    return { ok: true, card: c };
+  }
 
   /* ---------- A/E earned-multiplier financials ---------- */
   function projectLabor(p) { // billable direct labor (actual cost of logged effort)
@@ -2712,6 +2748,7 @@
       "<div class='form-row'><label class='field-label inline'>Priority</label><select class='select' id='fPrio'>" + PRIORITIES.map(function (p) { return "<option value='" + p + "'" + (p === c.priority ? " selected" : "") + ">" + cap(p) + "</option>"; }).join("") + "</select></div>" +
       "<div class='form-row'><label class='field-label inline'>Type</label><select class='select' id='fType'>" + CARD_TYPES.map(function (t) { return "<option" + (t === c.type ? " selected" : "") + ">" + esc(t) + "</option>"; }).join("") + "</select></div>" +
       "<div class='form-row'><label class='field-label inline'>Project</label><select class='select' id='fProject'><option value=''>None</option>" + projects.map(function (p) { return "<option value='" + p.id + "'" + (p.id === c.projectId ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select></div>" +
+      "<div class='form-row'><label class='field-label inline'>Start date</label><input class='input' type='date' id='fStart' value='" + (c.startDate || "") + "'></div>" +
       "<div class='form-row'><label class='field-label inline'>Due date</label><input class='input' type='date' id='fDue' value='" + (c.due || "") + "'></div>" +
       "<div class='form-row'><label class='field-label inline'>Estimate (h)</label><input class='input' type='number' min='0' id='fEst' value='" + (c.estimateHours || 0) + "'></div>" +
       "<div class='form-row'><label class='field-label inline'>Logged (h)</label><input class='input' type='number' min='0' id='fLogged' value='" + (c.loggedHours || 0) + "'></div>" +
@@ -2775,24 +2812,26 @@
         return { id: rowEl.dataset.ck, text: rowEl.querySelector("input[type=text]").value, done: rowEl.querySelector("input[type=checkbox]").checked };
       }).filter(function (x) { return x.text.trim(); });
       var wasNew = !!c._new;
-      mutate(function () {
-        c.title = title;
-        c.desc = $("#fDesc").value;
-        c.columnId = $("#fCol").value;
-        c.assigneeId = $("#fAssignee").value || null;
-        c.priority = $("#fPrio").value;
-        c.type = $("#fType").value;
-        c.projectId = $("#fProject").value || null;
-        c.due = $("#fDue").value || null;
-        c.estimateHours = parseFloat($("#fEst").value) || 0;
-        c.loggedHours = parseFloat($("#fLogged").value) || 0;
-        c.progress = clamp(parseInt($("#fProgress").value, 10) || 0, 0, 100);
-        c.milestone = $("#fMilestone").checked;
-        c.labels = labels;
-        c.checklist = checklist;
-        if (wasNew) { delete c._new; logActivity(c, "Card created"); state.cards.push(c); }
-        else logActivity(c, "Card updated");
-      });
+      var fields = {
+        title: title,
+        desc: $("#fDesc").value,
+        columnId: $("#fCol").value,
+        assigneeId: $("#fAssignee").value || null,
+        priority: $("#fPrio").value,
+        type: $("#fType").value,
+        projectId: $("#fProject").value || null,
+        startDate: $("#fStart").value || null,
+        due: $("#fDue").value || null,
+        estimateHours: $("#fEst").value,
+        loggedHours: $("#fLogged").value,
+        progress: $("#fProgress").value,
+        milestone: $("#fMilestone").checked,
+        labels: labels,
+        checklist: checklist,
+      };
+      var scheduleError = validateSchedule(fields.startDate, fields.due);
+      if (scheduleError) { toast(scheduleError, "err"); return; }
+      mutate(function () { applyCardEditorSave(c, fields, wasNew); });
       closeModal();
       toast(wasNew ? "Card created" : "Card saved", "ok");
     } });
@@ -3371,6 +3410,13 @@
       canAdminResourcesFor: function (r) { return RESOURCE_ADMIN_ROLES.indexOf(r) !== -1; },
       rescheduleCardRaw: function (cardId, days) { rescheduleCard(cardById(cardId), days); },
       cardById: cardById,
+      applyCardEditorSaveRaw: function (cardId, fields) {
+        var c = cardById(cardId);
+        if (!c) return { ok: false, message: "Card not found" };
+        var out;
+        mutate(function () { out = applyCardEditorSave(c, fields, false); });
+        return out;
+      },
       progressFromHours: progressFromHours, loggedFromProgress: loggedFromProgress,
       moveCardRaw: function (cardId, colId) { var c = cardById(cardId); var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0]; var prevActive = state.activeBoardId; state.activeBoardId = c.boardId; moveCard(cardId, colId, null); state.activeBoardId = prevActive; },
       addCardRaw: function (card) { state.cards.push(card); save(); },

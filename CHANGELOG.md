@@ -3,6 +3,15 @@
 All notable changes to Techniek OpsBoard Pro are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.5.1] — 2026-07-21
+
+### Fixed
+- Card editor saves now persist start dates alongside due dates and reject schedules where the start is after the due date, protecting Gantt/calendar views and schedule-driven EVM from inverted task windows.
+- Changing a card's stage from the editor now applies the same stage-derived progress rule as drag/drop, so project rollups, EV, reports, dashboard history, and completion metrics update immediately from editor-only workflows.
+
+### QA / QC
+- Suite expanded to **233 checks (233/233 passing)** with a focused card-editor save regression covering valid schedule persistence, invalid schedule rejection, stage-progress propagation, EV movement, history refresh, and same-stage manual progress preservation.
+
 ## [2.5.0] — 2026-06-23
 
 Implements the approved feature set from the latest-version handoff. **Branding is unchanged — the app remains Techniek OpsBoard Pro** (the rebrand in the handoff was intentionally not applied).
