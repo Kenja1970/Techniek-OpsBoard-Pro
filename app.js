@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -2660,14 +2660,22 @@
     var cards = boardCards(b.id).filter(function (c) { return c.columnId === col.id; });
     if (b.columns.length <= 1) { toast("A board needs at least one column", "err"); return; }
     closeModal();
-    confirmModal("Delete column '" + col.name + "'?", cards.length ? cards.length + " card(s) will move to the previous column." : "This column is empty.", function () {
-      mutate(function () {
-        var idx = b.columns.indexOf(col);
-        var target = b.columns[idx - 1] || b.columns[idx + 1];
-        cards.forEach(function (c) { c.columnId = target.id; });
-        b.columns.splice(idx, 1);
-      });
+    confirmModal("Delete column '" + col.name + "'?", cards.length ? cards.length + " card(s) will move to the nearest remaining column." : "This column is empty.", function () {
+      mutate(function () { applyColumnDeletion(b, col); });
       toast("Column deleted");
+    });
+  }
+  function applyColumnDeletion(b, col) {
+    if (!b || !col) return;
+    var idx = b.columns.indexOf(col);
+    if (idx < 0 || b.columns.length <= 1) return;
+    var target = b.columns[idx - 1] || b.columns[idx + 1];
+    var cards = boardCards(b.id).filter(function (c) { return c.columnId === col.id; });
+    b.columns.splice(idx, 1);
+    cards.forEach(function (c) {
+      c.columnId = target.id;
+      c.progress = stageProgress(b, target.id);
+      logActivity(c, "Moved to " + target.name + " after column deletion (" + c.progress + "%)");
     });
   }
 
@@ -3373,6 +3381,7 @@
       cardById: cardById,
       progressFromHours: progressFromHours, loggedFromProgress: loggedFromProgress,
       moveCardRaw: function (cardId, colId) { var c = cardById(cardId); var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0]; var prevActive = state.activeBoardId; state.activeBoardId = c.boardId; moveCard(cardId, colId, null); state.activeBoardId = prevActive; },
+      deleteColumnRaw: function (boardId, colId) { var b = state.boards.filter(function (x) { return x.id === boardId; })[0]; var col = b && b.columns.filter(function (x) { return x.id === colId; })[0]; applyColumnDeletion(b, col); save(); },
       addCardRaw: function (card) { state.cards.push(card); save(); },
       setEstimate: function (cardId, est) { var c = cardById(cardId); c.estimateHours = est; save(); },
       historyTail: function () { return state.history[state.history.length - 1]; },

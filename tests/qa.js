@@ -185,6 +185,36 @@
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
 
+    /* ---- 8b.1. Column deletion keeps moved cards aligned with their new stage ---- */
+    group("8b.1 · Column deletion re-syncs stage progress and reports");
+    Q.resetDemo();
+    (function () {
+      var p = Q.state().projects[0];
+      var board = Q.state().boards.filter(function (b) { return b.id === p.boardId; })[0];
+      var cols = Q.columnIds(board.id);
+      var deletedColId = cols[cols.length - 2];
+      var targetColId = cols[cols.length - 3];
+      var resId = board.rosterIds[0];
+      var cardId = Q.uid("c");
+      Q.addCardRaw({ id: cardId, boardId: board.id, columnId: deletedColId, projectId: p.id,
+        title: "QA review card moved by column delete", desc: "", assigneeId: resId,
+        priority: "medium", type: "Task", labels: [], due: null, startDate: null,
+        estimateHours: 20, loggedHours: 5, progress: 90, milestone: false,
+        deps: [], checklist: [], comments: [], activity: [], createdAt: Date.now(), order: 9999 });
+      var ev0 = Q.projectEVM(p.id).ev;
+      var alloc0 = Q.resourceUtil(resId).allocated;
+      var done0 = Q.portfolioTotals().done;
+      Q.deleteColumnRaw(board.id, deletedColId);
+      var moved = Q.cardById(cardId);
+      var expectedProgress = Q.stageProgress(board.id, targetColId);
+      check("card moved to nearest remaining column", moved.columnId === targetColId, "got " + moved.columnId);
+      check("progress matches new stage", moved.progress === expectedProgress, "got " + moved.progress + " exp " + expectedProgress);
+      check("project EV follows lower stage progress", Q.projectEVM(p.id).ev < ev0, "EV " + Math.round(Q.projectEVM(p.id).ev) + " from " + Math.round(ev0));
+      check("resource allocation stays active and stable", approx(Q.resourceUtil(resId).allocated, alloc0, 0.5), "got " + Q.resourceUtil(resId).allocated + " exp " + alloc0);
+      check("portfolio done count is unchanged", Q.portfolioTotals().done === done0, "got " + Q.portfolioTotals().done + " exp " + done0);
+      check("history checkpoint matches recalculated done count", Q.historyTail().completed === Q.portfolioTotals().done, "hist " + Q.historyTail().completed);
+    })();
+
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
     Q.resetDemo();
