@@ -1,7 +1,7 @@
 # QA / QC Report — Techniek OpsBoard Pro
 
-**Version:** 2.5.0  
-**Result:** ✅ **224 / 224 checks passed · 0 failures**  
+**Version:** 2.5.1  
+**Result:** ✅ **228 / 228 checks passed · 0 failures**  
 **Method:** Browser-based red-team suite (`tests/qa.html` + `tests/qa.js`) that drives the **real** production calculation and mutation code paths via the `window.TechniekOpsBoard._qa` API and **independently re-derives every metric from raw card data**, so an implementation bug cannot be masked by an identical bug in the test. Run it any time by opening `tests/qa.html`.
 
 ## How to run
@@ -39,7 +39,8 @@ The page renders a pass/fail report and exposes machine-readable results at `win
 | 9 | File intake — CSV / Markdown / JSON extraction | 9 | ✅ 9/9 |
 | 10 | Role-based financial visibility | 6 | ✅ 6/6 |
 | 11 | Workspace JSON round-trip integrity | 4 | ✅ 4/4 |
-| | **Total** | **224** | ✅ **224/224** |
+| 11b | Local data reset clears profile workspace | 4 | ✅ 4/4 |
+| | **Total** | **228** | ✅ **228/228** |
 
 > Groups 1–3 scale with the demo workspace (now 6 projects, 11 resources): 24 / 48 / 33. Group 4 also verifies dashboard counts span all cards.
 
@@ -52,6 +53,7 @@ The suite proves that **moving and creating cards directly impacts every depende
 - **Program roll-up** → the whole portfolio is reported as one PMI program: ΣBAC/ΣPV/ΣEV/ΣAC with aggregate CPI = ΣEV/ΣAC and SPI = ΣEV/ΣPV (group 8c).
 - **Approve a change order** → the project's budget, schedule, and scope (new cards) update, and that flows into margin, project EVM, and **program** EVM; reversing the approval undoes it all (groups 8e, 8f).
 - **Edit an estimate** → **committed cost and BAC** move by `Δestimate × cost rate` (group 7).
+- **Clear local data** → the active profile workspace is refreshed, the legacy workspace key is removed, and local profiles remain available (group 11b).
 
 Because every view computes from a single source of truth on each render, Dashboard, Resources, Projects, Gantt, Manager Report (incl. EVM), and Client Report always reflect the current board state.
 
@@ -61,4 +63,4 @@ For each financial and EVM figure, the test re-computes the expected value from 
 
 ## Result
 
-v2.5.0 passes **224/224** with zero console errors. This round adds A/E financial controls (earned multiplier, contribution-margin % with target status), PMO resource administration, FV/EAC history, Gantt drag-rescheduling, and card effort synchronization — all independently re-derived (groups 8g–8l). The suite is committed so every future change (including the nightly routine) can be re-validated.
+v2.5.1 passes **228/228** with zero console errors. This round adds focused localStorage reset coverage for Settings → Clear local data, verifying that stale active-profile and legacy workspace data cannot survive the production reset path while profile records remain intact. The suite is committed so every future change (including the nightly routine) can be re-validated.

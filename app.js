@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -388,6 +388,22 @@
     try { localStorage.setItem(wsKey(accounts && accounts.currentUserId), JSON.stringify(state)); }
     catch (e) { toast("Could not save to localStorage", "err"); }
     updateSavedStamp();
+  }
+  function clearWorkspaceData(opts) {
+    opts = opts || {};
+    var activeKey = wsKey(accounts && accounts.currentUserId);
+    try {
+      localStorage.removeItem(activeKey);
+      if (activeKey !== STORAGE_KEY) localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+      if (!opts.silent) toast("Could not clear localStorage", "err");
+    }
+    state = demoWorkspace();
+    undoStack.length = 0;
+    redoStack.length = 0;
+    if (opts.render === false) save(); else commit();
+    if (!opts.silent) toast("Local data cleared", "ok");
+    return activeKey;
   }
   // Keep the current week's completion checkpoint live so card create/move/edit
   // immediately flows into the dashboard trend and reports (PMI progress tracking).
@@ -2323,7 +2339,7 @@
     }));
     row2.appendChild(mkBtn("🗑 Clear local data", "btn danger", function () {
       confirmModal("Clear all local data?", "This permanently removes the workspace from this browser. This cannot be undone except via a JSON backup.", function () {
-        localStorage.removeItem(STORAGE_KEY); state = demoWorkspace(); undoStack.length = 0; redoStack.length = 0; commit(); toast("Local data cleared", "ok");
+        clearWorkspaceData();
       });
     }));
     dataPanel.appendChild(row2);
@@ -3375,6 +3391,8 @@
       moveCardRaw: function (cardId, colId) { var c = cardById(cardId); var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0]; var prevActive = state.activeBoardId; state.activeBoardId = c.boardId; moveCard(cardId, colId, null); state.activeBoardId = prevActive; },
       addCardRaw: function (card) { state.cards.push(card); save(); },
       setEstimate: function (cardId, est) { var c = cardById(cardId); c.estimateHours = est; save(); },
+      clearWorkspaceDataRaw: function () { return clearWorkspaceData({ render: false, silent: true }); },
+      storageKeys: function () { return { activeWorkspace: wsKey(accounts && accounts.currentUserId), legacyWorkspace: STORAGE_KEY, accounts: ACCOUNTS_KEY }; },
       historyTail: function () { return state.history[state.history.length - 1]; },
       canFinanceFor: function (r) { return FINANCIAL_ROLES.indexOf(r) !== -1; },
       uid: uid,
