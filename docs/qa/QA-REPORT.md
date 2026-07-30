@@ -1,7 +1,7 @@
 # QA / QC Report — Techniek OpsBoard Pro
 
-**Version:** 2.5.0  
-**Result:** ✅ **224 / 224 checks passed · 0 failures**  
+**Version:** 2.5.1  
+**Result:** ✅ **230 / 230 checks passed · 0 failures**  
 **Method:** Browser-based red-team suite (`tests/qa.html` + `tests/qa.js`) that drives the **real** production calculation and mutation code paths via the `window.TechniekOpsBoard._qa` API and **independently re-derives every metric from raw card data**, so an implementation bug cannot be masked by an identical bug in the test. Run it any time by opening `tests/qa.html`.
 
 ## How to run
@@ -38,8 +38,9 @@ The page renders a pass/fail report and exposes machine-readable results at `win
 | 8l | Gantt reschedule → schedule envelope + EVM propagation | 5 | ✅ 5/5 |
 | 9 | File intake — CSV / Markdown / JSON extraction | 9 | ✅ 9/9 |
 | 10 | Role-based financial visibility | 6 | ✅ 6/6 |
+| 10b | Modal accessibility and Escape close | 6 | ✅ 6/6 |
 | 11 | Workspace JSON round-trip integrity | 4 | ✅ 4/4 |
-| | **Total** | **224** | ✅ **224/224** |
+| | **Total** | **230** | ✅ **230/230** |
 
 > Groups 1–3 scale with the demo workspace (now 6 projects, 11 resources): 24 / 48 / 33. Group 4 also verifies dashboard counts span all cards.
 
@@ -61,4 +62,4 @@ For each financial and EVM figure, the test re-computes the expected value from 
 
 ## Result
 
-v2.5.0 passes **224/224** with zero console errors. This round adds A/E financial controls (earned multiplier, contribution-margin % with target status), PMO resource administration, FV/EAC history, Gantt drag-rescheduling, and card effort synchronization — all independently re-derived (groups 8g–8l). The suite is committed so every future change (including the nightly routine) can be re-validated.
+v2.5.1 passes **230/230** with zero console errors. This round adds modal accessibility and Escape-close regression coverage so dialog keyboard behavior remains reliable alongside the existing A/E financial controls, PMO resource administration, FV/EAC history, Gantt drag-rescheduling, and card effort synchronization checks. The suite is committed so every future change (including the nightly routine) can be re-validated.

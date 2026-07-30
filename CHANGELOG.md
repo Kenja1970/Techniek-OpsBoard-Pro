@@ -3,6 +3,14 @@
 All notable changes to Techniek OpsBoard Pro are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.5.1] — 2026-07-30
+
+### Fixed
+- Modal dialogs now expose ARIA dialog metadata, keep keyboard focus inside the dialog with Tab, restore focus to the opener, and close reliably with Escape even when a form field is focused.
+
+### QA / QC
+- Suite expanded to **230 checks (230/230 passing)** with modal accessibility and Escape-close regression coverage.
+
 ## [2.5.0] — 2026-06-23
 
 Implements the approved feature set from the latest-version handoff. **Branding is unchanged — the app remains Techniek OpsBoard Pro** (the rebrand in the handoff was intentionally not applied).

@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -2504,6 +2504,11 @@
   function row2cell(a, b) { return "<tr><td style='width:160px'>" + a + "</td><td class='muted'>" + esc(b) + "</td></tr>"; }
   function mkBtn(label, cls, fn) { var b = el("button", { class: cls }, label); b.addEventListener("click", fn); return b; }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function focusableIn(root) {
+    if (!root) return [];
+    return [].slice.call(root.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"))
+      .filter(function (node) { return !node.disabled && node.getAttribute("aria-hidden") !== "true" && node.offsetParent !== null; });
+  }
   function columnName(c) {
     var b = state.boards.filter(function (x) { return x.id === c.boardId; })[0];
     if (!b) return "";
@@ -2847,13 +2852,17 @@
   /* ----------------------------------------------------------------------- *
    * Modal infrastructure
    * ----------------------------------------------------------------------- */
+  var lastModalFocus = null;
   function modal(title, bodyNode, footButtons, size) {
     var host = $("#modalHost");
+    var opener = document.activeElement;
+    if (opener && opener !== document.body && document.contains(opener) && !host.contains(opener)) lastModalFocus = opener;
     host.innerHTML = "";
     host.hidden = false;
     host.classList.add("open");
-    var m = el("div", { class: "modal" + (size === "sm" ? " sm" : "") });
-    var head = el("div", { class: "modal-head" }, "<h3>" + esc(title) + "</h3>");
+    var titleId = uid("modalTitle");
+    var m = el("div", { class: "modal" + (size === "sm" ? " sm" : ""), role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, tabindex: "-1" });
+    var head = el("div", { class: "modal-head" }, "<h3 id='" + titleId + "'>" + esc(title) + "</h3>");
     var x = el("button", { class: "btn ghost", "aria-label": "Close" }, "✕");
     x.addEventListener("click", closeModal);
     head.appendChild(x);
@@ -2868,8 +2877,15 @@
     m.appendChild(head); m.appendChild(body); m.appendChild(foot);
     host.appendChild(m);
     host.onclick = function (e) { if (e.target === host) closeModal(); };
+    (focusableIn(m)[0] || m).focus();
   }
-  function closeModal() { var h = $("#modalHost"); h.hidden = true; h.classList.remove("open"); h.innerHTML = ""; h.onclick = null; }
+  function closeModal() {
+    var h = $("#modalHost");
+    var restore = lastModalFocus;
+    h.hidden = true; h.classList.remove("open"); h.innerHTML = ""; h.onclick = null;
+    lastModalFocus = null;
+    if (restore && document.contains(restore) && typeof restore.focus === "function") restore.focus();
+  }
   function confirmModal(title, msg, onYes) {
     modal(title, el("p", { class: "muted" }, esc(msg)), [
       { label: "Cancel", cls: "btn", fn: closeModal },
@@ -3293,6 +3309,18 @@
       var mod = e.ctrlKey || e.metaKey;
       if (mod && (e.key === "z" || e.key === "Z")) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod && (e.key === "y")) { e.preventDefault(); redo(); return; }
+      if (!$("#modalHost").hidden) {
+        if (e.key === "Escape") { e.preventDefault(); closeModal(); $("#searchResults").hidden = true; return; }
+        if (e.key === "Tab") {
+          var modalEl = $("#modalHost .modal");
+          var focusables = focusableIn(modalEl);
+          if (focusables.length) {
+            var first = focusables[0], last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); return; }
+            if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
+          }
+        }
+      }
       if (typing) {
         if (e.key === "Escape") { document.activeElement.blur(); $("#searchResults").hidden = true; }
         return;
@@ -3377,6 +3405,10 @@
       setEstimate: function (cardId, est) { var c = cardById(cardId); c.estimateHours = est; save(); },
       historyTail: function () { return state.history[state.history.length - 1]; },
       canFinanceFor: function (r) { return FINANCIAL_ROLES.indexOf(r) !== -1; },
+      openTestModal: function () {
+        var body = el("div", null, "<label class='field-label inline' for='qaModalInput'>QA field</label><input class='input' id='qaModalInput' value='ready'>");
+        modal("QA modal", body, [{ label: "Close", cls: "btn primary", fn: closeModal }], "sm");
+      },
       uid: uid,
     },
   };
