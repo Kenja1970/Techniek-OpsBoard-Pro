@@ -393,6 +393,30 @@
       check(pair[0] + (pair[1] ? " sees" : " hidden"), Q.canFinanceFor(pair[0]) === pair[1]);
     });
 
+    /* ---- 10b. Modal accessibility + keyboard reliability ---- */
+    group("10b · Modal accessibility and Escape close");
+    (function () {
+      var opener = document.createElement("button");
+      opener.type = "button";
+      opener.textContent = "QA opener";
+      document.body.appendChild(opener);
+      opener.focus();
+      Q.openTestModal();
+      var host = document.getElementById("modalHost");
+      var dialog = host.querySelector(".modal");
+      var title = dialog && dialog.querySelector(".modal-head h3");
+      var input = document.getElementById("qaModalInput");
+      check("modal host opened", !!host && !host.hidden && host.classList.contains("open"));
+      check("dialog role + modal flag", !!dialog && dialog.getAttribute("role") === "dialog" && dialog.getAttribute("aria-modal") === "true");
+      check("dialog labelled by title", !!dialog && !!title && dialog.getAttribute("aria-labelledby") === title.id && !!title.id);
+      check("initial focus lands inside modal", !!dialog && dialog.contains(document.activeElement), "active " + (document.activeElement && document.activeElement.id));
+      if (input) input.focus();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      check("Escape closes while input focused", host.hidden && !host.classList.contains("open"));
+      check("focus returns to opener", document.activeElement === opener, "active " + (document.activeElement && document.activeElement.textContent));
+      opener.remove();
+    })();
+
     /* ---- 11. Data integrity: JSON round-trip ---- */
     group("11 · Workspace JSON round-trip integrity");
     Q.resetDemo();
