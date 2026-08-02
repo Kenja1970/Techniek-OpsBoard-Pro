@@ -405,6 +405,41 @@
       check("no orphan card columns", s.cards.every(function (c) { var b = s.boards.filter(function (x) { return x.id === c.boardId; })[0]; return b && b.columns.some(function (col) { return col.id === c.columnId; }); }));
     })();
 
+    /* ---- 11b. Profile-scoped clear local data ---- */
+    group("11b · Clear local data resets active profile workspace");
+    Q.resetDemo();
+    (function () {
+      var qaUserId = Q.uid("u");
+      var profileKey = Q.workspaceKey(qaUserId);
+      var legacyKey = Q.workspaceKey(null);
+      var priorProfile = localStorage.getItem(profileKey);
+      var priorLegacy = localStorage.getItem(legacyKey);
+      var priorAccountsText = localStorage.getItem(Q.accountsKey());
+      var priorAccounts = Q.accountsSnapshot();
+      try {
+        localStorage.setItem(profileKey, JSON.stringify({ staleProfile: true, cards: [{ id: "stale" }], boards: [] }));
+        localStorage.setItem(legacyKey, JSON.stringify({ staleLegacy: true }));
+        Q.setCurrentUserRaw(qaUserId);
+        var accountsBeforeClear = localStorage.getItem(Q.accountsKey());
+        Q.clearLocalDataRaw();
+        var saved = localStorage.getItem(profileKey);
+        var parsed = JSON.parse(saved || "null");
+        check("active profile workspace rewritten", !!saved && saved.indexOf("staleProfile") === -1);
+        check("fresh demo workspace saved for active profile", !!parsed && parsed.boards && parsed.boards.length >= 4 && parsed.cards && parsed.cards.length > 0);
+        check("legacy workspace key removed", localStorage.getItem(legacyKey) === null);
+        check("local profiles preserved", localStorage.getItem(Q.accountsKey()) === accountsBeforeClear);
+      } finally {
+        Q.setAccountsRaw(priorAccounts);
+        if (priorAccountsText == null) localStorage.removeItem(Q.accountsKey());
+        else localStorage.setItem(Q.accountsKey(), priorAccountsText);
+        if (priorProfile == null) localStorage.removeItem(profileKey);
+        else localStorage.setItem(profileKey, priorProfile);
+        if (priorLegacy == null) localStorage.removeItem(legacyKey);
+        else localStorage.setItem(legacyKey, priorLegacy);
+        Q.resetDemo();
+      }
+    })();
+
     render();
   }
 
