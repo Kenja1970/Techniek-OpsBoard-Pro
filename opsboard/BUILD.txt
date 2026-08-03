@@ -1,0 +1,4 @@
+Techniek OpsBoard Pro public build
+Version: 2.5.1
+Built: 2026-08-03T06:10:01.107Z
+Source: pnpm run release
