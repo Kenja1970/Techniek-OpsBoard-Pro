@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -347,6 +347,12 @@
 
   // Per-user workspace storage key. Legacy single-user data lives at STORAGE_KEY.
   function wsKey(userId) { return userId ? STORAGE_KEY + "::" + userId : STORAGE_KEY; }
+  function clearWorkspaceStorage(userId) {
+    try {
+      localStorage.removeItem(wsKey(userId));
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {}
+  }
   function load(userId) {
     try {
       var raw = localStorage.getItem(wsKey(userId));
@@ -2323,7 +2329,7 @@
     }));
     row2.appendChild(mkBtn("🗑 Clear local data", "btn danger", function () {
       confirmModal("Clear all local data?", "This permanently removes the workspace from this browser. This cannot be undone except via a JSON backup.", function () {
-        localStorage.removeItem(STORAGE_KEY); state = demoWorkspace(); undoStack.length = 0; redoStack.length = 0; commit(); toast("Local data cleared", "ok");
+        clearWorkspaceStorage(accounts && accounts.currentUserId); state = demoWorkspace(); undoStack.length = 0; redoStack.length = 0; commit(); toast("Local data cleared", "ok");
       });
     }));
     dataPanel.appendChild(row2);
@@ -3376,6 +3382,9 @@
       addCardRaw: function (card) { state.cards.push(card); save(); },
       setEstimate: function (cardId, est) { var c = cardById(cardId); c.estimateHours = est; save(); },
       historyTail: function () { return state.history[state.history.length - 1]; },
+      storageKeys: function () { return { legacyWorkspace: STORAGE_KEY, activeWorkspace: wsKey(accounts && accounts.currentUserId), accounts: ACCOUNTS_KEY }; },
+      accountsSnapshot: function () { return JSON.parse(JSON.stringify(accounts || loadAccounts())); },
+      clearLocalDataRaw: function () { clearWorkspaceStorage(accounts && accounts.currentUserId); state = demoWorkspace(); undoStack.length = 0; redoStack.length = 0; save(); return true; },
       canFinanceFor: function (r) { return FINANCIAL_ROLES.indexOf(r) !== -1; },
       uid: uid,
     },

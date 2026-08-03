@@ -405,6 +405,24 @@
       check("no orphan card columns", s.cards.every(function (c) { var b = s.boards.filter(function (x) { return x.id === c.boardId; })[0]; return b && b.columns.some(function (col) { return col.id === c.columnId; }); }));
     })();
 
+    /* ---- 11b. Local data reset clears active profile workspace ---- */
+    group("11b · Local data reset clears profile workspace");
+    Q.resetDemo();
+    (function () {
+      var keys = Q.storageKeys();
+      var accounts0 = Q.accountsSnapshot();
+      localStorage.setItem(keys.activeWorkspace, JSON.stringify({ stale: true, cards: [{ id: "stale" }] }));
+      localStorage.setItem(keys.legacyWorkspace, JSON.stringify({ stale: true, legacy: true }));
+      Q.clearLocalDataRaw();
+      var activeRaw = localStorage.getItem(keys.activeWorkspace);
+      var active = activeRaw ? JSON.parse(activeRaw) : null;
+      var accounts1 = Q.accountsSnapshot();
+      check("active profile workspace rewritten", !!(active && active.boards && active.cards), "raw " + activeRaw);
+      check("stale profile payload removed", !(active && active.stale), "raw " + activeRaw);
+      check("legacy workspace key removed", localStorage.getItem(keys.legacyWorkspace) === null);
+      check("local profiles preserved", accounts1.users.length === accounts0.users.length && accounts1.currentUserId === accounts0.currentUserId);
+    })();
+
     render();
   }
 
