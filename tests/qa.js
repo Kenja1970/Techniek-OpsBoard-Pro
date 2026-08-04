@@ -185,6 +185,46 @@
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
 
+    /* ---- 8b.1. Card-editor stage saves use the same stage-derived progress ---- */
+    group("8b.1 · Card editor stage saves propagate progress, EV, resources, history");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && c.assigneeId && !Q.isDone(c) && (c.estimateHours || 0) > (c.loggedHours || 0); })[0];
+      var cols = Q.columnIds(card.boardId);
+      var targetIdx = card.columnId === cols[0] ? Math.min(1, cols.length - 1) : 0;
+      var targetCol = cols[targetIdx];
+      var pid = card.projectId;
+      var progress0 = card.progress;
+      var ev0 = Q.projectEVM(pid).ev;
+      Q.saveCardEditorRaw(card.id, { columnId: targetCol, progress: 7 });
+      var edited = Q.cardById(card.id);
+      var expectedStage = Q.stageProgress(card.boardId, targetCol);
+      check("editor stage change uses stage-derived progress", edited.progress === expectedStage, "got " + edited.progress + " exp " + expectedStage);
+      check("typed progress is ignored when stage changed", edited.progress !== 7, "got " + edited.progress);
+      check("editor save moves EV with the stage", Q.projectEVM(pid).ev !== ev0 || expectedStage === progress0, "EV " + Math.round(Q.projectEVM(pid).ev));
+      check("editor activity records stage move", (edited.activity || []).some(function (a) { return /Moved to/.test(a.text); }));
+    })();
+    (function () {
+      Q.resetDemo();
+      var card = Q.state().cards.filter(function (c) { return c.projectId && c.assigneeId && !Q.isDone(c) && (c.estimateHours || 0) > (c.loggedHours || 0); })[0];
+      var cols = Q.columnIds(card.boardId);
+      var rid = card.assigneeId;
+      var alloc0 = Q.resourceUtil(rid).allocated;
+      var remaining = (card.estimateHours || 0) - (card.loggedHours || 0);
+      Q.saveCardEditorRaw(card.id, { columnId: cols[cols.length - 1], progress: 12 });
+      var doneCard = Q.cardById(card.id);
+      check("editor save to final stage marks Done", Q.isDone(doneCard) && doneCard.progress === 100, "progress " + doneCard.progress);
+      check("editor save drops resource allocation", approx(Q.resourceUtil(rid).allocated, alloc0 - remaining, 0.5), "Δ " + (Q.resourceUtil(rid).allocated - alloc0).toFixed(1));
+      check("history checkpoint follows editor completion", Q.historyTail().completed === Q.portfolioTotals().done, "hist " + Q.historyTail().completed);
+    })();
+    (function () {
+      Q.resetDemo();
+      var card = Q.state().cards.filter(function (c) { return c.projectId && !Q.isDone(c); })[0];
+      var originalCol = card.columnId;
+      Q.saveCardEditorRaw(card.id, { columnId: originalCol, progress: 37 });
+      check("same-stage editor save preserves manual progress", Q.cardById(card.id).progress === 37, "got " + Q.cardById(card.id).progress);
+    })();
+
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
     Q.resetDemo();
