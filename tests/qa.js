@@ -185,6 +185,39 @@
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
 
+    /* ---- 8b.1. Card editor stage saves propagate into metrics ---- */
+    group("8b.1 · Card editor stage save → progress, EV, resources");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && c.assigneeId && (c.estimateHours || 0) > (c.loggedHours || 0); })[0];
+      if (!card) { check("fixture available", false, "no editable project card"); return; }
+      var bid = card.boardId, pid = card.projectId, rid = card.assigneeId;
+      var cols = Q.columnIds(bid), midIdx = Math.floor((cols.length - 1) / 2);
+      Q.moveCardRaw(card.id, cols[1]);
+      Q.saveCardRaw(card.id, { columnId: cols[0], progress: 77 });
+      var c0 = Q.cardById(card.id);
+      check("editor stage change to first → 0%", c0.progress === 0, "got " + c0.progress);
+
+      Q.saveCardRaw(card.id, { columnId: cols[0], progress: 33 });
+      var cSame = Q.cardById(card.id);
+      check("same-stage editor save preserves manual progress", cSame.progress === 33, "got " + cSame.progress);
+
+      var evBefore = Q.projectEVM(pid).ev;
+      Q.saveCardRaw(card.id, { columnId: cols[midIdx], progress: 5 });
+      var cMid = Q.cardById(card.id);
+      var expectedMid = Math.round(midIdx / (cols.length - 1) * 100);
+      check("editor stage change to middle → stage progress", cMid.progress === expectedMid, "got " + cMid.progress + " exp " + expectedMid);
+      check("project EV follows editor stage save", Q.projectEVM(pid).ev !== evBefore, "EV " + Math.round(Q.projectEVM(pid).ev) + " was " + Math.round(evBefore));
+
+      var allocBeforeDone = Q.resourceUtil(rid).allocated;
+      var remaining = Math.max(0, (cMid.estimateHours || 0) - (cMid.loggedHours || 0));
+      Q.saveCardRaw(card.id, { columnId: cols[cols.length - 1], progress: 12 });
+      var cDone = Q.cardById(card.id);
+      check("editor stage change to done → 100%", cDone.progress === 100, "got " + cDone.progress);
+      check("editor stage change marks card done", Q.isDone(cDone));
+      check("resource allocation drops after editor done save", approx(Q.resourceUtil(rid).allocated, allocBeforeDone - remaining, 0.5), "Δ " + (Q.resourceUtil(rid).allocated - allocBeforeDone).toFixed(1));
+    })();
+
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
     Q.resetDemo();
