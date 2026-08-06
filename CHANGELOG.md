@@ -3,6 +3,14 @@
 All notable changes to Techniek OpsBoard Pro are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.5.1] — 2026-08-06
+
+### Fixed — local profile persistence
+- Settings > Clear local data now clears the active signed-in profile workspace key as well as the legacy workspace key before saving a fresh demo workspace, so stale profile-specific board data cannot reappear after a clear.
+
+### QA / QC
+- Suite expanded to **228 checks (228/228 passing)** with coverage for active-profile workspace clearing, legacy key cleanup, fresh demo save, and local profile preservation.
+
 ## [2.5.0] — 2026-06-23
 
 Implements the approved feature set from the latest-version handoff. **Branding is unchanged — the app remains Techniek OpsBoard Pro** (the rebrand in the handoff was intentionally not applied).
