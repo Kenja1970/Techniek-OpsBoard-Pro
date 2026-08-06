@@ -405,6 +405,24 @@
       check("no orphan card columns", s.cards.every(function (c) { var b = s.boards.filter(function (x) { return x.id === c.boardId; })[0]; return b && b.columns.some(function (col) { return col.id === c.columnId; }); }));
     })();
 
+    /* ---- 11b. Local profile workspace clear ---- */
+    group("11b · Settings clear local data clears active profile workspace");
+    Q.resetDemo();
+    (function () {
+      var activeKey = Q.activeWorkspaceKey();
+      var legacyKey = Q.legacyWorkspaceKey();
+      var accountsKey = Q.accountsStorageKey();
+      var accountsBefore = localStorage.getItem(accountsKey);
+      localStorage.setItem(activeKey, "stale-profile-workspace");
+      localStorage.setItem(legacyKey, "stale-legacy-workspace");
+      Q.clearLocalDataRaw();
+      var activeAfter = localStorage.getItem(activeKey);
+      check("active profile key replaced", activeAfter && activeAfter !== "stale-profile-workspace");
+      check("fresh demo saved for active profile", JSON.parse(activeAfter).cards.length === Q.state().cards.length);
+      check("legacy workspace key removed", localStorage.getItem(legacyKey) == null);
+      check("local profiles preserved", localStorage.getItem(accountsKey) === accountsBefore);
+    })();
+
     render();
   }
 
