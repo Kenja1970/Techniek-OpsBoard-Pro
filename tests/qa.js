@@ -405,6 +405,38 @@
       check("no orphan card columns", s.cards.every(function (c) { var b = s.boards.filter(function (x) { return x.id === c.boardId; })[0]; return b && b.columns.some(function (col) { return col.id === c.columnId; }); }));
     })();
 
+    /* ---- 11b. Local profile workspace clear ---- */
+    group("11b · Clear local data resets active profile workspace");
+    Q.resetDemo();
+    (function () {
+      var userId = Q.currentUserId();
+      if (!userId) { check("active profile available", false, "no signed-in profile"); return; }
+      var legacyKey = Q.storageKey();
+      var profileKey = Q.workspaceKey(userId);
+      var accountsKey = Q.accountsKey();
+      var accountsBefore = localStorage.getItem(accountsKey);
+      var staleWorkspace = {
+        version: "2.2.0",
+        settings: { role: "Admin", theme: "light" },
+        boards: [{ id: "stale_board", name: "Persisted stale board", type: "qa", columns: [{ id: "stale_col", name: "Only", wip: 0 }], rosterIds: [] }],
+        cards: [],
+        projects: [],
+        resources: [],
+        risks: [],
+        changeOrders: [],
+        history: [],
+      };
+      localStorage.setItem(legacyKey, JSON.stringify({ staleLegacy: true }));
+      localStorage.setItem(profileKey, JSON.stringify(staleWorkspace));
+      Q.clearLocalDataRaw();
+      var savedRaw = localStorage.getItem(profileKey);
+      var saved = savedRaw ? JSON.parse(savedRaw) : null;
+      check("legacy workspace key removed", localStorage.getItem(legacyKey) == null);
+      check("active profile workspace re-saved", !!saved && saved.boards && saved.boards.length > 1, "boards " + (saved && saved.boards ? saved.boards.length : 0));
+      check("stale profile workspace replaced", !!saved && saved.boards.every(function (b) { return b.name !== "Persisted stale board"; }));
+      check("local profiles preserved", localStorage.getItem(accountsKey) === accountsBefore);
+    })();
+
     render();
   }
 
