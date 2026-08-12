@@ -14,7 +14,7 @@
   var STORAGE_KEY = "techniek-opsboard-pro";
   var ACCOUNTS_KEY = "techniek-opsboard-accounts";
   var SCHEMA_VERSION = "2.2.0";
-  var APP_VERSION = "2.5.0";
+  var APP_VERSION = "2.5.1";
 
   // A/E financials & PMO resource model.
   var CONTRACT_TYPES = ["T&M", "FP"];           // Time & Materials / Firm Fixed Price
@@ -388,6 +388,15 @@
     try { localStorage.setItem(wsKey(accounts && accounts.currentUserId), JSON.stringify(state)); }
     catch (e) { toast("Could not save to localStorage", "err"); }
     updateSavedStamp();
+  }
+  function clearCurrentWorkspaceData() {
+    var userId = accounts && accounts.currentUserId;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    if (userId) { try { localStorage.removeItem(wsKey(userId)); } catch (e2) {} }
+    state = demoWorkspace();
+    undoStack.length = 0;
+    redoStack.length = 0;
+    commit();
   }
   // Keep the current week's completion checkpoint live so card create/move/edit
   // immediately flows into the dashboard trend and reports (PMI progress tracking).
@@ -2323,7 +2332,7 @@
     }));
     row2.appendChild(mkBtn("🗑 Clear local data", "btn danger", function () {
       confirmModal("Clear all local data?", "This permanently removes the workspace from this browser. This cannot be undone except via a JSON backup.", function () {
-        localStorage.removeItem(STORAGE_KEY); state = demoWorkspace(); undoStack.length = 0; redoStack.length = 0; commit(); toast("Local data cleared", "ok");
+        clearCurrentWorkspaceData(); toast("Local data cleared", "ok");
       });
     }));
     dataPanel.appendChild(row2);
@@ -3334,6 +3343,11 @@
     _qa: {
       resetDemo: function () { state = demoWorkspace(); accounts = accounts || loadAccounts(); return true; },
       state: function () { return state; },
+      accountsState: function () { return accounts; },
+      setAccountsRaw: function (a) { accounts = a; saveAccounts(); return accounts; },
+      accountsKey: function () { return ACCOUNTS_KEY; },
+      workspaceKey: wsKey,
+      clearCurrentWorkspaceRaw: clearCurrentWorkspaceData,
       projectById: projectById, resourceById: resourceById, boardCards: boardCards,
       isDone: isDone, cardCost: cardCost, cardCommitted: cardCommitted,
       projectRollup: function (pid) { return projectRollup(projectById(pid)); },

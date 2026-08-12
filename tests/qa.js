@@ -405,6 +405,41 @@
       check("no orphan card columns", s.cards.every(function (c) { var b = s.boards.filter(function (x) { return x.id === c.boardId; })[0]; return b && b.columns.some(function (col) { return col.id === c.columnId; }); }));
     })();
 
+    /* ---- 11b. Local profile workspace clear persistence ---- */
+    group("11b · Local profile workspace clear persistence");
+    Q.resetDemo();
+    (function () {
+      var originalAccounts = JSON.parse(JSON.stringify(Q.accountsState() || { users: [], currentUserId: null }));
+      var userA = Q.uid("u"), userB = Q.uid("u");
+      var legacyKey = Q.workspaceKey(null), activeKey = Q.workspaceKey(userA), otherKey = Q.workspaceKey(userB);
+      try {
+        Q.setAccountsRaw({
+          users: [
+            { id: userA, displayName: "QA Active", role: "Admin", hasPass: false, salt: "qa", hash: null, createdAt: Date.now() },
+            { id: userB, displayName: "QA Other", role: "Project Manager", hasPass: false, salt: "qa", hash: null, createdAt: Date.now() },
+          ],
+          currentUserId: userA,
+        });
+        localStorage.setItem(legacyKey, JSON.stringify({ sentinel: "legacy workspace" }));
+        localStorage.setItem(activeKey, JSON.stringify({ sentinel: "stale active profile workspace" }));
+        localStorage.setItem(otherKey, JSON.stringify({ sentinel: "keep other profile workspace" }));
+        Q.clearCurrentWorkspaceRaw();
+        var activeWs = JSON.parse(localStorage.getItem(activeKey) || "null");
+        var otherWs = JSON.parse(localStorage.getItem(otherKey) || "null");
+        var savedAccounts = JSON.parse(localStorage.getItem(Q.accountsKey()) || "{}");
+        check("legacy workspace key removed", localStorage.getItem(legacyKey) === null);
+        check("active profile workspace replaced", !!(activeWs && activeWs.boards && activeWs.cards && !activeWs.sentinel), "cards " + (activeWs && activeWs.cards ? activeWs.cards.length : 0));
+        check("other profile workspace preserved", otherWs && otherWs.sentinel === "keep other profile workspace");
+        check("local profiles preserved", savedAccounts.users && savedAccounts.users.length === 2 && savedAccounts.currentUserId === userA);
+      } finally {
+        localStorage.removeItem(legacyKey);
+        localStorage.removeItem(activeKey);
+        localStorage.removeItem(otherKey);
+        Q.setAccountsRaw(originalAccounts);
+        Q.resetDemo();
+      }
+    })();
+
     render();
   }
 
