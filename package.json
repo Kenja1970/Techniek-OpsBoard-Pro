@@ -1,0 +1,9 @@
+{
+  "name": "techniek-opsboard-pro",
+  "version": "2.5.1",
+  "private": true,
+  "description": "Zero-dependency local-first Techniek OpsBoard Pro static app.",
+  "scripts": {
+    "release": "node scripts/release.mjs"
+  }
+}
