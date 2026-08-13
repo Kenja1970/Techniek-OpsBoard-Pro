@@ -185,6 +185,39 @@
       check("client earned-to-date tracks progress", true); // billing = budget×progress, recomputed live on render
     })();
 
+    /* ---- 8b.1. Card editor stage saves must use the same stage-progress rule ---- */
+    group("8b.1 · Card editor stage saves drive progress + metrics");
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && c.assigneeId && (c.estimateHours || 0) > (c.loggedHours || 0); })[0];
+      var bid = card.boardId, pid = card.projectId, rid = card.assigneeId;
+      var cols = Q.columnIds(bid), midIdx = Math.max(1, Math.floor((cols.length - 1) / 2)), last = cols[cols.length - 1];
+      Q.moveCardRaw(card.id, cols[0]);
+      card = Q.cardById(card.id);
+      var ev0 = Q.projectEVM(pid).ev;
+      Q.applyCardEditorSaveRaw(card.id, { columnId: cols[midIdx], progress: 3 });
+      var cm = Q.cardById(card.id);
+      var expectedMid = Q.stageProgress(bid, cols[midIdx]);
+      check("editor stage save uses stage progress", cm.progress === expectedMid, "got " + cm.progress + " exp " + expectedMid);
+      check("typed progress ignored when stage changes", cm.progress !== 3, "got " + cm.progress);
+      check("EV updates after editor stage save", Q.projectEVM(pid).ev > ev0, "EV " + Math.round(Q.projectEVM(pid).ev) + " was " + Math.round(ev0));
+      var alloc0 = Q.resourceUtil(rid).allocated;
+      var done0 = Q.portfolioTotals().done;
+      var remaining = Math.max(0, (cm.estimateHours || 0) - (cm.loggedHours || 0));
+      Q.applyCardEditorSaveRaw(card.id, { columnId: last, progress: 12 });
+      var done = Q.cardById(card.id);
+      check("editor move to Done sets 100%", done.progress === 100, "got " + done.progress);
+      check("portfolio done +1 from editor save", Q.portfolioTotals().done === done0 + 1, "got " + Q.portfolioTotals().done);
+      check("resource allocation drops on editor Done", approx(Q.resourceUtil(rid).allocated, alloc0 - remaining, 0.5), "Δ " + (Q.resourceUtil(rid).allocated - alloc0).toFixed(1));
+      check("history checkpoint follows editor save", Q.historyTail().completed === Q.portfolioTotals().done, "hist " + Q.historyTail().completed);
+    })();
+    Q.resetDemo();
+    (function () {
+      var card = Q.state().cards.filter(function (c) { return c.projectId && !Q.isDone(c); })[0];
+      Q.applyCardEditorSaveRaw(card.id, { columnId: card.columnId, progress: 37 });
+      check("same-stage editor save keeps manual progress", Q.cardById(card.id).progress === 37, "got " + Q.cardById(card.id).progress);
+    })();
+
     /* ---- 8c. Program-level EVM (portfolio as one program) ---- */
     group("8c · Program EVM aggregates all projects (PMI program suite)");
     Q.resetDemo();
